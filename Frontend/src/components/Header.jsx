@@ -1,0 +1,194 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { api } from '../services/api';
+import { Bell, Check, User, LogOut, ShieldAlert } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+
+export const Header = ({ title }) => {
+  const { user, role, logout } = useAuth();
+  const [notifications, setNotifications] = useState([]);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
+  const navigate = useNavigate();
+
+  const notifRef = useRef(null);
+  const profileRef = useRef(null);
+
+  // Fetch notifications
+  const fetchNotifications = async () => {
+    try {
+      const data = await api.notifications.getAll(user);
+      setNotifications(data);
+    } catch (err) {
+      console.error('Failed to fetch notifications', err);
+    }
+  };
+
+  useEffect(() => {
+    fetchNotifications();
+    // Poll notifications every 10 seconds for real-time responsiveness
+    const interval = setInterval(fetchNotifications, 10000);
+    return () => clearInterval(interval);
+  }, [user]);
+
+  // Close dropdowns on click outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (notifRef.current && !notifRef.current.contains(event.target)) {
+        setShowNotifications(false);
+      }
+      if (profileRef.current && !profileRef.current.contains(event.target)) {
+        setShowProfile(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const handleMarkRead = async (id) => {
+    try {
+      await api.notifications.markRead(id);
+      fetchNotifications();
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const unreadCount = notifications.filter(n => !n.read).length;
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+  };
+
+  const getHeaderTitle = () => {
+    const path = window.location.pathname;
+    if (path.includes('/admin/dashboard')) return 'Analytical Dashboard';
+    if (path.includes('/admin/complaints/')) return 'Ticket Workspace';
+    if (path.includes('/admin/complaints')) return 'Complaints Repository';
+    if (path.includes('/admin/users')) return 'Users Directory';
+    if (path.includes('/admin/staff')) return 'Staff Directory';
+    if (path.includes('/admin/categories')) return 'Category Index';
+    if (path.includes('/staff/dashboard')) return 'Workstation Overview';
+    if (path.includes('/staff/complaints/')) return 'Task Resolution Workspace';
+    if (path.includes('/staff/complaints')) return 'Assigned Task List';
+    return title || 'ResolveHub Portal';
+  };
+
+  return (
+    <header className="h-16 border-b border-slate-800/60 flex items-center justify-between px-6 bg-slate-950/40 backdrop-blur-md sticky top-0 z-30">
+      {/* Title */}
+      <div>
+        <h2 className="text-xl font-bold font-heading text-slate-100 tracking-wide">{getHeaderTitle()}</h2>
+      </div>
+
+      {/* Action items */}
+      <div className="flex items-center gap-4">
+        {/* Notifications Panel */}
+        <div className="relative" ref={notifRef}>
+          <button
+            onClick={() => setShowNotifications(!showNotifications)}
+            className="p-2 rounded-lg bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-slate-100 smooth-transition relative"
+          >
+            <Bell className="h-5 w-5" />
+            {unreadCount > 0 && (
+              <span className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-rose-600 border-2 border-slate-950 flex items-center justify-center text-[10px] font-extrabold text-white animate-pulse">
+                {unreadCount}
+              </span>
+            )}
+          </button>
+
+          {/* Notifications Dropdown */}
+          {showNotifications && (
+            <div className="absolute right-0 mt-2 w-80 glass-panel border border-slate-800 rounded-xl shadow-2xl overflow-hidden z-50 page-fade-in">
+              <div className="p-3.5 border-b border-slate-800 bg-white/[0.01] flex items-center justify-between">
+                <span className="text-xs uppercase font-bold tracking-wider text-slate-300">
+                  Alerts ({unreadCount} new)
+                </span>
+                {unreadCount > 0 && (
+                  <span className="text-[10px] text-indigo-400 font-semibold">
+                    Click check to mark read
+                  </span>
+                )}
+              </div>
+              <div className="max-h-[300px] overflow-y-auto divide-y divide-slate-850">
+                {notifications.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-slate-500">
+                    No notifications available
+                  </div>
+                ) : (
+                  notifications.map((notif) => (
+                    <div
+                      key={notif.id}
+                      className={`p-3.5 flex items-start justify-between gap-3 smooth-transition ${
+                        notif.read ? 'opacity-65' : 'bg-indigo-500/[0.02]'
+                      }`}
+                    >
+                      <div className="space-y-1">
+                        <p className="text-xs text-slate-300 leading-relaxed">{notif.text}</p>
+                        <p className="text-[10px] text-slate-500 font-medium">
+                          {new Date(notif.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </p>
+                      </div>
+                      {!notif.read && (
+                        <button
+                          onClick={() => handleMarkRead(notif.id)}
+                          className="p-1 rounded bg-slate-900 border border-slate-800 hover:border-emerald-500/30 text-slate-400 hover:text-emerald-400 smooth-transition shrink-0 mt-0.5"
+                          title="Mark as read"
+                        >
+                          <Check className="h-3 w-3" />
+                        </button>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Vertical divider */}
+        <div className="h-6 w-px bg-slate-800" />
+
+        {/* User Profile Info */}
+        <div className="relative" ref={profileRef}>
+          <button
+            onClick={() => setShowProfile(!showProfile)}
+            className="flex items-center gap-2.5 p-1 rounded-lg hover:bg-white/5 border border-transparent hover:border-slate-850 smooth-transition"
+          >
+            <div className="h-8 w-8 rounded-full bg-indigo-600/20 text-indigo-400 border border-indigo-500/25 flex items-center justify-center font-bold text-sm uppercase">
+              {user?.name?.charAt(0) || 'U'}
+            </div>
+            <div className="hidden md:block text-left">
+              <p className="text-xs font-semibold text-slate-200 leading-none">{user?.name}</p>
+              <span className="text-[9px] font-bold text-slate-500 tracking-wider uppercase mt-1 inline-block">
+                {role}
+              </span>
+            </div>
+          </button>
+
+          {/* Profile Dropdown */}
+          {showProfile && (
+            <div className="absolute right-0 mt-2 w-48 glass-panel border border-slate-800 rounded-xl shadow-2xl overflow-hidden z-50 page-fade-in">
+              <div className="p-3 border-b border-slate-800 bg-white/[0.01]">
+                <p className="text-xs text-slate-400 font-medium leading-none">Signed in as</p>
+                <p className="text-xs text-slate-200 font-semibold truncate mt-1.5">{user?.email}</p>
+              </div>
+              <div className="p-1">
+                <button
+                  onClick={handleLogout}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 rounded-lg smooth-transition"
+                >
+                  <LogOut className="h-4 w-4" />
+                  Sign Out
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+};
+
+export default Header;
