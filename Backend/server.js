@@ -5,6 +5,7 @@ const bcrypt = require('bcryptjs');
 const connectDB = require('./config/db');
 const routes = require('./routes');
 const User = require('./models/User');
+const Category = require('./models/Category');
 const { errorHandler, notFound } = require('./middleware/errorMiddleware');
 
 require('dotenv').config({ path: path.join(__dirname, '.env') });
@@ -60,10 +61,24 @@ const seedDemoUsers = async () => {
   }
 };
 
+const seedDemoCategories = async () => {
+  const categoryCount = await Category.countDocuments();
+  if (categoryCount === 0) {
+    const initialCategories = [
+      { name: 'IT & Software', description: 'Technical, hardware, software and network issues' },
+      { name: 'Facilities & Maintenance', description: 'Office space, furniture, lighting, plumbing, HVAC' },
+      { name: 'Human Resources', description: 'Payroll, workplace environment, policy inquiries' },
+      { name: 'General Inquiry', description: 'Miscellaneous complaints and service requests' },
+    ];
+    await Category.insertMany(initialCategories);
+  }
+};
+
 const startServer = async () => {
   try {
     await connectDB();
     await seedDemoUsers();
+    await seedDemoCategories();
     app.listen(port, () => {
       console.log(`Server running on port ${port}`);
     });

@@ -61,7 +61,8 @@ export const api = {
         await new Promise(resolve => setTimeout(resolve, 300));
         return mockAPI.updateUserStatus(id, status);
       }
-      const res = await axiosInstance.put(`/users/${id}/status`, { status });
+      const isActive = typeof status === 'boolean' ? status : status === 'ACTIVE' || status === true;
+      const res = await axiosInstance.put(`/users/${id}/status`, { isActive, status });
       return res.data;
     },
     getStaff: async () => {
@@ -104,7 +105,8 @@ export const api = {
         await new Promise(resolve => setTimeout(resolve, 300));
         return mockAPI.updateCategoryStatus(id, status);
       }
-      const res = await axiosInstance.put(`/categories/${id}/status`, { status });
+      const isActive = typeof status === 'boolean' ? status : status === 'ACTIVE' || status === true;
+      const res = await axiosInstance.put(`/categories/${id}/status`, { isActive, status });
       return res.data;
     }
   },
@@ -160,7 +162,7 @@ export const api = {
         await new Promise(resolve => setTimeout(resolve, 500));
         return mockAPI.assignStaff(complaintId, staffId, actor);
       }
-      const res = await axiosInstance.put(`/complaints/${complaintId}/assign`, { staffId });
+      const res = await axiosInstance.put(`/complaints/${complaintId}/assign`, { assignedTo: staffId, staffId });
       return res.data;
     },
     updatePriority: async (complaintId, priority, actor) => {

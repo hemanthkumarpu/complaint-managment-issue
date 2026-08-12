@@ -3,7 +3,7 @@ const Category = require('../models/Category');
 const getAll = async (req, res, next) => {
   try {
     const { includeInactive } = req.query;
-    const filter = includeInactive === 'false' ? { isActive: true } : {};
+    const filter = includeInactive === 'true' ? {} : { isActive: true };
 
     const categories = await Category.find(filter).sort({ createdAt: -1 });
 
@@ -67,10 +67,14 @@ const update = async (req, res, next) => {
 
 const updateStatus = async (req, res, next) => {
   try {
-    const { isActive } = req.body;
+    let { isActive, status } = req.body;
+
+    if (isActive === undefined && status !== undefined) {
+      isActive = status === 'ACTIVE' || status === true || status === 'true';
+    }
 
     if (isActive === undefined) {
-      return res.status(400).json({ message: 'isActive is required' });
+      return res.status(400).json({ message: 'isActive or status is required' });
     }
 
     const category = await Category.findByIdAndUpdate(

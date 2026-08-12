@@ -1,4 +1,5 @@
 const Complaint = require('../models/Complaint');
+const { notifyAdmins } = require('../utils/notification');
 
 const canEditComplaint = (complaint, user) => {
   if (user.role === 'ADMIN') {
@@ -36,6 +37,12 @@ const createComplaint = async (req, res, next) => {
       location,
       createdBy: req.user._id,
       attachments,
+    });
+
+    await notifyAdmins({
+      complaint: complaint._id,
+      message: `New complaint registered: "${complaint.title}"`,
+      type: 'COMPLAINT_CREATED',
     });
 
     return res.status(201).json({ message: 'Complaint created successfully', complaint });
@@ -135,10 +142,58 @@ const deleteComplaint = async (req, res, next) => {
   }
 };
 
+const acceptResolution = async (req, res, next) => {
+  try {
+    const complaint = await Complaint.findById(req.params.id);
+
+    if (!complaint) {
+      return res.status(404).json({ message: 'Complaint not found' });
+    }
+
+    if (String(complaint.createdBy) !== String(req.user._id) && req.user.role !== 'ADMIN') {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+
+    complaint.status = 'CLOSED';
+    await complaint.save();
+
+    return res.status(200).json({ message: 'Complaint resolution accepted and closed', complaint });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const rejectResolution = async (req, res, next) => {
+  try {
+    const { reason } = req.body;
+    const complaint = await Complaint.findById(req.params.id);
+
+    if (!complaint) {
+      return res.status(404).json({ message: 'Complaint not found' });
+    }
+
+    if (String(complaint.createdBy) !== String(req.user._id) && req.user.role !== 'ADMIN') {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+
+    complaint.status = 'REOPENED';
+    if (reason) {
+      complaint.resolutionNote = `[REOPEN REASON]: ${reason}`;
+    }
+    await complaint.save();
+
+    return res.status(200).json({ message: 'Complaint reopened successfully', complaint });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   createComplaint,
   getMyComplaints,
   getComplaintById,
   updateComplaint,
   deleteComplaint,
+  acceptResolution,
+  rejectResolution,
 };

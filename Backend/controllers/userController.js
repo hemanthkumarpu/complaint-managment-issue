@@ -113,10 +113,14 @@ const update = async (req, res, next) => {
 
 const updateStatus = async (req, res, next) => {
   try {
-    const { isActive } = req.body;
+    let { isActive, status } = req.body;
+
+    if (isActive === undefined && status !== undefined) {
+      isActive = status === 'ACTIVE' || status === true || status === 'true';
+    }
 
     if (isActive === undefined) {
-      return res.status(400).json({ message: 'isActive is required' });
+      return res.status(400).json({ message: 'isActive or status is required' });
     }
 
     const user = await User.findByIdAndUpdate(

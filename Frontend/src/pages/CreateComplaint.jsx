@@ -1,13 +1,26 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useComplaints } from '../context/ComplaintContext';
-import { FilePlus, AlignLeft, MapPin, AlertOctagon, Upload, X, FileText, CheckCircle2, ChevronLeft } from 'lucide-react';
+import { api } from '../services/api';
+import {
+  FilePlus,
+  AlignLeft,
+  MapPin,
+  AlertOctagon,
+  Upload,
+  X,
+  FileText,
+  CheckCircle2,
+  ArrowLeft,
+  Send
+} from 'lucide-react';
+import BackButton from '../components/BackButton';
 import Input from '../components/Input';
 import Select from '../components/Select';
 import Button from '../components/Button';
 
 const CreateComplaint = () => {
-  const { createNewComplaint } = useComplaints();
+  const { createNewComplaint, fetchComplaints } = useComplaints();
   const navigate = useNavigate();
 
   const [title, setTitle] = useState('');
@@ -17,9 +30,41 @@ const CreateComplaint = () => {
   const [priority, setPriority] = useState('MEDIUM');
   const [files, setFiles] = useState([]);
   
+  const [categoriesList, setCategoriesList] = useState([]);
+  const [loadingCategories, setLoadingCategories] = useState(true);
+
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+
+  // Load active categories from DB
+  useEffect(() => {
+    const loadCategories = async () => {
+      setLoadingCategories(true);
+      try {
+        const data = await api.categories.getAll(false);
+        const cats = Array.isArray(data) ? data : data.categories || [];
+        setCategoriesList(cats.map(c => ({ value: c.name, label: `${c.name} - ${c.description || 'General'}` })));
+        if (cats.length > 0) {
+          setCategory(cats[0].name);
+        }
+      } catch (err) {
+        console.error('Failed to load categories', err);
+        // Fallback default options
+        setCategoriesList([
+          { value: 'IT & Software', label: 'IT & Software' },
+          { value: 'Facilities & Maintenance', label: 'Facilities & Maintenance' },
+          { value: 'Human Resources', label: 'Human Resources' },
+          { value: 'General Inquiry', label: 'General Inquiry' },
+        ]);
+        setCategory('IT & Software');
+      } finally {
+        setLoadingCategories(false);
+      }
+    };
+
+    loadCategories();
+  }, []);
 
   const handleFileChange = (e) => {
     const selectedFiles = Array.from(e.target.files);
@@ -34,98 +79,97 @@ const CreateComplaint = () => {
     e.preventDefault();
     setError('');
 
-    if (!title || !description || !category || !location || !priority) {
-      setError('Please fill in all required fields.');
+    if (!title.trim()) {
+      setError('Please provide a complaint summary or title.');
+      return;
+    }
+    if (!category) {
+      setError('Please select a service category.');
+      return;
+    }
+    if (!description.trim()) {
+      setError('Please provide a detailed description of your complaint.');
       return;
     }
 
     setLoading(true);
     try {
       await createNewComplaint({
-        title,
-        description,
+        title: title.trim(),
+        description: description.trim(),
         category,
-        location,
+        location: location.trim() || 'Not Specified',
         priority,
         attachments: files
       });
+
+      // Refetch complaints so Context and list views update across dashboards
+      await fetchComplaints();
 
       setSuccess(true);
       setTimeout(() => {
         navigate('/my-complaints');
       }, 1500);
     } catch (err) {
-      setError(err.message || 'Failed to submit complaint. Please check fields.');
+      setError(err.message || 'Failed to submit complaint. Please check form fields.');
     } finally {
       setLoading(false);
     }
   };
 
-  const categories = [
-    { value: 'Infrastructure', label: 'Infrastructure (Classrooms, Buildings)' },
-    { value: 'IT Services', label: 'IT Services (Wi-Fi, Server, Software)' },
-    { value: 'Maintenance', label: 'Maintenance (Electrical, Plumbing)' },
-    { value: 'Academic', label: 'Academic & Courses' },
-    { value: 'Food & Dining', label: 'Food & Dining (Mess, Cafeteria)' },
-    { value: 'Others', label: 'Others' }
-  ];
-
-  const priorities = [
-    { value: 'LOW', label: 'Low (General feedback / non-urgent issues)' },
-    { value: 'MEDIUM', label: 'Medium (Interferes with standard workflow)' },
-    { value: 'HIGH', label: 'High (Major blockages requiring quick service)' },
-    { value: 'URGENT', label: 'Urgent (Safety risk or system-wide disruption)' }
+  const priorityOptions = [
+    { value: 'LOW', label: 'Low - Minor issue / General inquiry' },
+    { value: 'MEDIUM', label: 'Medium - Standard operational issue' },
+    { value: 'HIGH', label: 'High - Major blockage requiring rapid response' },
+    { value: 'CRITICAL', label: 'Critical - Emergency or system outage' }
   ];
 
   if (success) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] bg-white rounded-3xl border border-slate-100 p-8 shadow-xl text-center space-y-4 max-w-xl mx-auto font-sans">
-        <div className="bg-emerald-50 p-4 rounded-full text-emerald-600 animate-bounce">
+      <div className="flex flex-col items-center justify-center min-h-[60vh] bg-slate-900/80 rounded-3xl border border-slate-800/80 p-8 shadow-2xl text-center space-y-4 max-w-xl mx-auto font-sans page-fade-in">
+        <div className="bg-emerald-500/10 p-5 rounded-full text-emerald-400 border border-emerald-500/20 animate-bounce">
           <CheckCircle2 className="w-16 h-16" />
         </div>
-        <h2 className="text-2xl font-black text-slate-800">Complaint Submitted!</h2>
-        <p className="text-slate-500 text-sm max-w-sm">
-          Your issue has been recorded in the database. You are being redirected to your complaints tracker.
+        <h2 className="text-2xl font-black text-slate-100 tracking-wide">Complaint Submitted Successfully!</h2>
+        <p className="text-slate-400 text-sm max-w-sm">
+          Your complaint has been saved to the database. It is now visible to Administrators and Staff officers for assignment.
         </p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 max-w-3xl mx-auto font-sans">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-6 max-w-3xl mx-auto font-sans page-fade-in pb-12">
+      {/* Top Header & Back Navigation */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
         <div>
-          <button
-            onClick={() => navigate(-1)}
-            className="flex items-center gap-1.5 text-xs font-bold text-slate-400 hover:text-slate-600 transition-colors mb-2 cursor-pointer"
-          >
-            <ChevronLeft className="w-4 h-4" />
-            Back
-          </button>
-          <h2 className="text-2xl font-black text-slate-800 tracking-tight flex items-center gap-2">
-            <FilePlus className="w-6 h-6 text-primary-600" />
-            File New Complaint
+          <div className="mb-3">
+            <BackButton to="/dashboard" label="Back to Dashboard" />
+          </div>
+          <h2 className="text-2xl font-black text-slate-100 tracking-tight flex items-center gap-2.5">
+            <FilePlus className="w-6 h-6 text-indigo-400" />
+            Submit New Ticket
           </h2>
-          <p className="text-xs text-slate-400">
-            Submit details regarding the issue. Administrators will review and assign support officers.
+          <p className="text-xs text-slate-400 mt-1">
+            Provide details below to file an official support ticket in the database.
           </p>
         </div>
       </div>
 
       {error && (
-        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-100 text-rose-800 text-xs font-semibold">
-          {error}
+        <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-semibold flex items-center gap-2">
+          <AlertOctagon className="w-4 h-4 shrink-0" />
+          <span>{error}</span>
         </div>
       )}
 
-      {/* Form Container */}
-      <form onSubmit={handleSubmit} className="bg-white rounded-3xl border border-slate-100 p-6 md:p-8 space-y-6 shadow-xs">
-        {/* Title */}
+      {/* Main Form Box */}
+      <form onSubmit={handleSubmit} className="glass-panel rounded-3xl border border-slate-800/80 p-6 md:p-8 space-y-6 shadow-2xl">
+        {/* Title / Summary */}
         <Input
-          label="Complaint Summary / Title"
+          label="Complaint Title / Summary"
           type="text"
-          placeholder="Brief title of the issue (e.g. Wi-Fi router down in Library)"
+          placeholder="Brief title (e.g. Wi-Fi router offline in Building B)"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           required
@@ -135,87 +179,85 @@ const CreateComplaint = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <Select
             label="Service Category"
-            options={categories}
+            options={categoriesList}
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            placeholder="Choose category"
+            placeholder={loadingCategories ? 'Loading categories...' : 'Select Category'}
             required
           />
           <Input
-            label="Specific Location"
+            label="Specific Location (Optional)"
             type="text"
-            placeholder="Room No, Hostel Block, Floor, etc."
+            placeholder="Room No, Office Block, Floor, etc."
             value={location}
             onChange={(e) => setLocation(e.target.value)}
             icon={MapPin}
-            required
           />
         </div>
 
-        {/* Priority */}
+        {/* Priority Select */}
         <Select
           label="Impact & Priority Level"
-          options={priorities}
+          options={priorityOptions}
           value={priority}
           onChange={(e) => setPriority(e.target.value)}
-          placeholder="Choose priority"
           icon={AlertOctagon}
           required
         />
 
         {/* Description */}
         <div className="flex flex-col gap-1.5">
-          <label className="text-sm font-semibold text-slate-700 flex items-center gap-1">
-            Detailed Description
-            <span className="text-rose-500 font-bold">*</span>
+          <label className="text-sm font-semibold text-slate-200 flex items-center gap-1">
+            Detailed Issue Description
+            <span className="text-indigo-400 font-bold">*</span>
           </label>
           <div className="relative rounded-xl shadow-sm">
-            <div className="absolute top-3.5 left-3.5 text-slate-400">
+            <div className="absolute top-3.5 left-3.5 text-slate-500">
               <AlignLeft className="w-5 h-5" />
             </div>
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Provide as much context as possible. Include details like exact timings, attempts to fix, or critical impact..."
+              placeholder="Describe what happened, when it started, and any symptoms or errors experienced..."
               required
               rows={5}
-              className="w-full rounded-xl border border-slate-200 bg-white text-slate-800 placeholder:text-slate-400 py-3 pl-11 pr-4 text-sm transition-all focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none"
+              className="w-full rounded-xl border border-slate-800 bg-slate-950 text-slate-100 placeholder:text-slate-500 py-3 pl-11 pr-4 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none smooth-transition"
             />
           </div>
         </div>
 
-        {/* Attachment Upload Block */}
+        {/* File Attachments Upload Zone */}
         <div className="space-y-3">
-          <label className="text-sm font-semibold text-slate-700">Supporting Attachments (Optional)</label>
+          <label className="text-sm font-semibold text-slate-200">Attachments (Optional)</label>
           
-          <div className="border-2 border-dashed border-slate-200 rounded-2xl p-6 text-center hover:border-primary-400 transition-colors relative cursor-pointer group">
+          <div className="border-2 border-dashed border-slate-800 rounded-2xl p-6 text-center hover:border-indigo-500/60 smooth-transition relative cursor-pointer group bg-slate-950/40">
             <input
               type="file"
               multiple
               onChange={handleFileChange}
               className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
             />
-            <Upload className="w-8 h-8 text-slate-400 group-hover:text-primary-500 transition-colors mx-auto mb-2" />
-            <p className="text-xs font-bold text-slate-700">Drag & Drop files or click to upload</p>
-            <p className="text-[10px] text-slate-400 mt-1">Upload images, logs or PDFs (Max 5MB each)</p>
+            <Upload className="w-8 h-8 text-slate-500 group-hover:text-indigo-400 smooth-transition mx-auto mb-2" />
+            <p className="text-xs font-bold text-slate-300">Click or Drag & Drop files to attach</p>
+            <p className="text-[10px] text-slate-500 mt-1">Images, PDFs, or log files (Max 5MB each)</p>
           </div>
 
-          {/* Uploaded File List */}
+          {/* Selected File Badges */}
           {files.length > 0 && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
               {files.map((file, idx) => (
-                <div key={idx} className="flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                <div key={idx} className="flex items-center justify-between p-3 bg-slate-900 border border-slate-800 rounded-xl">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <FileText className="w-5 h-5 text-slate-400 shrink-0" />
+                    <FileText className="w-5 h-5 text-indigo-400 shrink-0" />
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-slate-700 truncate">{file.name}</p>
-                      <p className="text-[10px] text-slate-400 font-semibold">{(file.size / 1024).toFixed(1)} KB</p>
+                      <p className="text-xs font-bold text-slate-200 truncate">{file.name}</p>
+                      <p className="text-[10px] text-slate-500 font-semibold">{(file.size / 1024).toFixed(1)} KB</p>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => removeFile(idx)}
-                    className="p-1 rounded-md text-slate-400 hover:text-rose-500 hover:bg-slate-200/50 cursor-pointer"
+                    className="p-1 rounded-md text-slate-400 hover:text-red-400 hover:bg-slate-800 cursor-pointer smooth-transition"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -225,22 +267,25 @@ const CreateComplaint = () => {
           )}
         </div>
 
-        {/* Submit Actions */}
-        <div className="flex items-center justify-end gap-4 border-t border-slate-100 pt-6">
-          <Button
+        {/* Action Buttons with Prominent Submit Button */}
+        <div className="flex items-center justify-between border-t border-slate-800/80 pt-6">
+          <button
             type="button"
-            variant="outline"
             onClick={() => navigate('/dashboard')}
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700 text-sm font-semibold smooth-transition cursor-pointer"
           >
+            <ArrowLeft className="w-4 h-4" />
             Cancel
-          </Button>
+          </button>
+          
           <Button
             type="submit"
             variant="primary"
             loading={loading}
-            icon={FilePlus}
+            icon={Send}
+            className="font-bold px-8 py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl shadow-lg shadow-indigo-600/30 text-sm tracking-wide cursor-pointer smooth-transition"
           >
-            File Complaint
+            Submit Complaint
           </Button>
         </div>
       </form>

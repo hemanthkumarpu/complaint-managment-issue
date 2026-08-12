@@ -100,4 +100,30 @@ const resolveComplaint = async (req, res, next) => {
   }
 };
 
-module.exports = { getAssignedComplaints, getAssignedComplaintById, updateStatus, resolveComplaint };
+const getStaffStats = async (req, res, next) => {
+  try {
+    const staffId = req.params.staffId || req.user._id;
+    const complaints = await Complaint.find({ assignedTo: staffId });
+
+    const stats = {
+      totalAssigned: complaints.length,
+      pendingAccept: 0,
+      inProgress: 0,
+      resolved: 0,
+      closed: 0,
+    };
+
+    complaints.forEach((c) => {
+      if (c.status === 'ASSIGNED') stats.pendingAccept++;
+      else if (c.status === 'IN_PROGRESS') stats.inProgress++;
+      else if (c.status === 'RESOLVED') stats.resolved++;
+      else if (c.status === 'CLOSED') stats.closed++;
+    });
+
+    return res.status(200).json(stats);
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = { getAssignedComplaints, getAssignedComplaintById, updateStatus, resolveComplaint, getStaffStats };

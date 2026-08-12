@@ -65,12 +65,18 @@ const complaintSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-complaintSchema.pre('save', async function (next) {
+complaintSchema.pre('save', async function () {
   if (!this.complaintId) {
-    const count = await this.constructor.countDocuments();
-    this.complaintId = `CMP-${String(count + 1).padStart(6, '0')}`;
+    const lastComplaint = await this.constructor.findOne({}, { complaintId: 1 }).sort({ createdAt: -1 });
+    let lastNum = 0;
+    if (lastComplaint && lastComplaint.complaintId) {
+      const match = lastComplaint.complaintId.match(/CMP-(\d+)/);
+      if (match) {
+        lastNum = parseInt(match[1], 10);
+      }
+    }
+    this.complaintId = `CMP-${String(lastNum + 1).padStart(6, '0')}`;
   }
-  next();
 });
 
 module.exports = mongoose.model('Complaint', complaintSchema);
