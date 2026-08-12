@@ -1,6 +1,19 @@
 {
+  "name": "complaint-issue-management-backend",
+  "version": "1.0.0",
+  "description": "Backend API for a complaint and issue management system",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
   "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.1",
     "express": "^5.2.1",
-    "mongoose": "^9.9.2"
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^9.9.2",
+    "multer": "^2.0.2"
   }
 }
