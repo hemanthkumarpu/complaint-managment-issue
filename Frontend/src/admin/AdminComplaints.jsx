@@ -1,0 +1,238 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { api } from '../services/api';
+import DataTable from '../components/DataTable';
+import StatusBadge from '../components/StatusBadge';
+import PriorityBadge from '../components/PriorityBadge';
+import { Calendar, User, UserCheck } from 'lucide-react';
+
+export const AdminComplaints = () => {
+  const navigate = useNavigate();
+  const [complaints, setComplaints] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+
+  // Filter States
+  const [search, setSearch] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('');
+  const [selectedPriority, setSelectedPriority] = useState('');
+  const [selectedStatus, setSelectedStatus] = useState('');
+  const [sortField, setSortField] = useState('createdAt');
+  const [sortOrder, setSortOrder] = useState('desc');
+  const [page, setPage] = useState(1);
+
+  // Fetch categories for filtering dropdown
+  useEffect(() => {
+    const loadCategories = async () => {
+      try {
+        const list = await api.categories.getAll(false);
+        setCategories(list);
+      } catch (err) {
+        console.error('Failed to load categories', err);
+      }
+    };
+    loadCategories();
+  }, []);
+
+  // Fetch complaints based on search/filter/sort parameters
+  const loadComplaints = async () => {
+    setLoading(true);
+    try {
+      const data = await api.complaints.getAll({
+        search,
+        category: selectedCategory,
+        priority: selectedPriority,
+        status: selectedStatus,
+        sortBy: sortField,
+        sortOrder,
+        page,
+        limit: 8, // Fit nicely on screen
+      });
+      setComplaints(data.complaints);
+      setTotalPages(data.totalPages);
+      setTotalCount(data.totalComplaints);
+    } catch (err) {
+      console.error('Failed to load complaints', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadComplaints();
+  }, [search, selectedCategory, selectedPriority, selectedStatus, sortField, sortOrder, page]);
+
+  // Handle page resets on filter change
+  const handleFilterChange = (setter, value) => {
+    setter(value);
+    setPage(1);
+  };
+
+  const handleSort = (field) => {
+    if (sortField === field) {
+      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortField(field);
+      setSortOrder('desc');
+    }
+    setPage(1);
+  };
+
+  // Define table columns
+  const columns = [
+    {
+      header: 'ID',
+      accessor: 'id',
+      sortable: true,
+      render: (row) => <span className="font-mono font-bold text-indigo-400">{row.id}</span>,
+    },
+    {
+      header: 'Title & Category',
+      accessor: 'title',
+      sortable: true,
+      render: (row) => (
+        <div className="max-w-xs sm:max-w-md truncate">
+          <p className="font-semibold text-slate-200 truncate">{row.title}</p>
+          <span className="text-[10px] text-slate-500 font-medium bg-slate-900 px-1.5 py-0.5 rounded border border-slate-800 uppercase mt-0.5 inline-block">
+            {row.category}
+          </span>
+        </div>
+      ),
+    },
+    {
+      header: 'Priority',
+      accessor: 'priority',
+      sortable: true,
+      render: (row) => <PriorityBadge priority={row.priority} />,
+    },
+    {
+      header: 'Status',
+      accessor: 'status',
+      sortable: true,
+      render: (row) => <StatusBadge status={row.status} />,
+    },
+    {
+      header: 'Created By',
+      accessor: (row) => row.createdBy.name,
+      sortable: false,
+      render: (row) => (
+        <div className="flex items-center gap-1.5 text-xs text-slate-350">
+          <User className="h-3.5 w-3.5 text-slate-500" />
+          <span>{row.createdBy.name}</span>
+        </div>
+      ),
+    },
+    {
+      header: 'Assigned Staff',
+      accessor: (row) => row.assignedStaff?.name || 'Unassigned',
+      sortable: false,
+      render: (row) => (
+        <div className="flex items-center gap-1.5 text-xs">
+          <UserCheck className="h-3.5 w-3.5 text-slate-500" />
+          {row.assignedStaff ? (
+            <span className="text-slate-300 font-medium">{row.assignedStaff.name}</span>
+          ) : (
+            <span className="text-slate-500 italic font-normal">Unassigned</span>
+          )}
+        </div>
+      ),
+    },
+    {
+      header: 'Date Created',
+      accessor: 'createdAt',
+      sortable: true,
+      render: (row) => (
+        <div className="flex items-center gap-1.5 text-xs text-slate-400">
+          <Calendar className="h-3.5 w-3.5 text-slate-500" />
+          <span>
+            {new Date(row.createdAt).toLocaleDateString(undefined, {
+              month: 'short',
+              day: 'numeric',
+              year: 'numeric',
+            })}
+          </span>
+        </div>
+      ),
+    },
+  ];
+
+  // Filters JSX
+  const filterControls = (
+    <>
+      <select
+        value={selectedCategory}
+        onChange={(e) => handleFilterChange(setSelectedCategory, e.target.value)}
+        className="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 focus:outline-none focus:border-indigo-500 smooth-transition"
+      >
+        <option value="">All Categories</option>
+        {categories.map((cat) => (
+          <option key={cat.id} value={cat.name}>
+            {cat.name}
+          </option>
+        ))}
+      </select>
+
+      <select
+        value={selectedPriority}
+        onChange={(e) => handleFilterChange(setSelectedPriority, e.target.value)}
+        className="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 focus:outline-none focus:border-indigo-500 smooth-transition"
+      >
+        <option value="">All Priorities</option>
+        <option value="LOW">Low</option>
+        <option value="MEDIUM">Medium</option>
+        <option value="HIGH">High</option>
+        <option value="CRITICAL">Critical</option>
+      </select>
+
+      <select
+        value={selectedStatus}
+        onChange={(e) => handleFilterChange(setSelectedStatus, e.target.value)}
+        className="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 focus:outline-none focus:border-indigo-500 smooth-transition"
+      >
+        <option value="">All Statuses</option>
+        <option value="PENDING">Pending</option>
+        <option value="ASSIGNED">Assigned</option>
+        <option value="IN_PROGRESS">In Progress</option>
+        <option value="RESOLVED">Resolved</option>
+        <option value="CLOSED">Closed</option>
+        <option value="REOPENED">Reopened</option>
+      </select>
+    </>
+  );
+
+  return (
+    <div className="flex-1 p-6 space-y-6 page-fade-in">
+      <div className="flex items-center justify-between border-b border-slate-850 pb-4">
+        <div>
+          <h2 className="text-xl font-bold tracking-wide text-slate-100">Complaints Repository</h2>
+          <p className="text-xs text-slate-400 mt-1">
+            Search, filter, assign, and track all submitted service requests ({totalCount} total).
+          </p>
+        </div>
+      </div>
+
+      <div className="glass-panel p-6 rounded-xl border border-slate-800/40 shadow-xl">
+        <DataTable
+          columns={columns}
+          data={complaints}
+          loading={loading}
+          searchQuery={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="Search complaints by ID, title, user..."
+          currentPage={page}
+          totalPages={totalPages}
+          onPageChange={setPage}
+          sortField={sortField}
+          sortOrder={sortOrder}
+          onSort={handleSort}
+          filterControls={filterControls}
+          emptyMessage="No complaints found match your search criteria."
+        />
+      </div>
+    </div>
+  );
+};
+
+export default AdminComplaints;
