@@ -3,6 +3,15 @@ import { api } from '../services/api';
 
 const AuthContext = createContext(null);
 
+const normalizeUser = (value) => {
+  if (!value) return null;
+
+  return {
+    ...value,
+    role: value.role ? String(value.role).toUpperCase() : value.role,
+  };
+};
+
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -14,7 +23,9 @@ export const AuthProvider = ({ children }) => {
     const storedToken = localStorage.getItem('cm_token');
     
     if (storedUser && storedToken) {
-      setUser(JSON.parse(storedUser));
+      const parsedUser = normalizeUser(JSON.parse(storedUser));
+      setUser(parsedUser);
+      localStorage.setItem('cm_user', JSON.stringify(parsedUser));
     }
     setLoading(false);
   }, []);
@@ -24,10 +35,11 @@ export const AuthProvider = ({ children }) => {
     setError(null);
     try {
       const data = await api.auth.login(email, password);
-      setUser(data.user);
+      const normalizedUser = normalizeUser(data.user);
+      setUser(normalizedUser);
       localStorage.setItem('cm_token', data.token);
-      localStorage.setItem('cm_user', JSON.stringify(data.user));
-      return data.user;
+      localStorage.setItem('cm_user', JSON.stringify(normalizedUser));
+      return normalizedUser;
     } catch (err) {
       setError(err.message || 'Login failed');
       throw err;

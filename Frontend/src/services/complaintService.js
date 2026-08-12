@@ -5,14 +5,31 @@ import {
   generateId as generateMockId 
 } from '../utils/mockDb';
 
-// Get current user helper for logging/scoping
 const getCurrentUser = () => {
   try {
-    const userStr = localStorage.getItem('user');
+    const userStr = localStorage.getItem('cm_user');
     return userStr ? JSON.parse(userStr) : null;
   } catch (e) {
     return null;
   }
+};
+
+const normalizeComplaint = (complaint) => {
+  if (!complaint) return null;
+
+  return {
+    ...complaint,
+    id: complaint.complaintId || complaint.id || complaint._id,
+    createdBy: complaint.createdBy && typeof complaint.createdBy === 'object'
+      ? complaint.createdBy
+      : { name: complaint.createdByName || 'Unknown User', email: complaint.createdByEmail || '' },
+    assignedStaff: complaint.assignedTo && typeof complaint.assignedTo === 'object'
+      ? complaint.assignedTo
+      : null,
+    assignedTo: complaint.assignedTo && typeof complaint.assignedTo === 'object'
+      ? complaint.assignedTo
+      : null,
+  };
 };
 
 export const getComplaints = async () => {
@@ -25,16 +42,33 @@ export const getComplaints = async () => {
       throw new Error('Unauthorized access');
     }
 
-    // Staff sees all complaints; normal users see only their own
-    if (currentUser.role === 'staff') {
+    if (currentUser.role === 'STAFF') {
       return complaints;
     } else {
       return complaints.filter(c => c.userId.toLowerCase() === currentUser.email.toLowerCase());
     }
-  } else {
-    const response = await api.get('/complaints');
-    return response.data;
   }
+
+  const currentUser = getCurrentUser();
+  if (!currentUser) {
+    throw new Error('Unauthorized access');
+  }
+
+  const role = String(currentUser.role || '').toUpperCase();
+  let response;
+
+  if (role === 'ADMIN') {
+    response = await api.complaints.getAll({});
+    return (response.complaints || []).map(normalizeComplaint);
+  }
+
+  if (role === 'STAFF') {
+    response = await api.complaints.getAll({});
+    return (response.complaints || []).map(normalizeComplaint);
+  }
+
+  response = await api.complaints.getAll({});
+  return (response.complaints || []).map(normalizeComplaint);
 };
 
 export const getComplaintById = async (id) => {
@@ -46,10 +80,10 @@ export const getComplaintById = async (id) => {
       throw new Error('Complaint not found');
     }
     return complaint;
-  } else {
-    const response = await api.get(`/complaints/${id}`);
-    return response.data;
   }
+
+  const response = await api.complaints.getById(id);
+  return normalizeComplaint(response.complaint || response);
 };
 
 export const createComplaint = async (complaintData) => {
@@ -64,13 +98,11 @@ export const createComplaint = async (complaintData) => {
     await new Promise((resolve) => setTimeout(resolve, 1000));
 
     const complaints = getMockComplaints();
-    
-    // Process attachments to standard mock file objects
     const mockAttachments = Array.from(attachments || []).map(file => ({
       name: file.name,
       size: `${(file.size / 1024).toFixed(1)} KB`,
       type: file.type,
-      url: '#' // Mock URL
+      url: '#'
     }));
 
     const newComplaint = {
@@ -98,31 +130,26 @@ export const createComplaint = async (complaintData) => {
       attachments: mockAttachments
     };
 
-    complaints.unshift(newComplaint); // Add to beginning of list
+    complaints.unshift(newComplaint);
     saveMockComplaints(complaints);
     return newComplaint;
-  } else {
-    // If not mock, we use FormData for handling file uploads
-    const formData = new FormData();
-    formData.append('title', title);
-    formData.append('description', description);
-    formData.append('category', category);
-    formData.append('location', location);
-    formData.append('priority', priority);
-    
-    if (attachments) {
-      for (let i = 0; i < attachments.length; i++) {
-        formData.append('attachments', attachments[i]);
-      }
-    }
-
-    const response = await api.post('/complaints', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    });
-    return response.data;
   }
+
+  const formData = new FormData();
+  formData.append('title', title);
+  formData.append('description', description);
+  formData.append('category', category);
+  formData.append('location', location);
+  formData.append('priority', priority);
+
+  if (attachments) {
+    for (let i = 0; i < attachments.length; i++) {
+      formData.append('attachments', attachments[i]);
+    }
+  }
+
+  const response = await api.complaints.create(formData);
+  return normalizeComplaint(response.complaint || response);
 };
 
 export const addComment = async (complaintId, text) => {

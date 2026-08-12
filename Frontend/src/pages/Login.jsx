@@ -26,16 +26,17 @@ export const Login = () => {
 
     try {
       const user = await login(loginEmail, loginPass);
+      const role = String(user.role || '').toUpperCase();
       
       // Determine default dashboard based on role
       if (from) {
         navigate(from, { replace: true });
-      } else if (user.role === 'ADMIN') {
+      } else if (role === 'ADMIN') {
         navigate('/admin/dashboard', { replace: true });
-      } else if (user.role === 'STAFF') {
+      } else if (role === 'STAFF') {
         navigate('/staff/dashboard', { replace: true });
       } else {
-        navigate('/user/placeholder', { replace: true });
+        navigate('/dashboard', { replace: true });
       }
     } catch (err) {
       setError(err.message || 'Invalid email or password');

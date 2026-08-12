@@ -17,10 +17,16 @@ export const Header = ({ title }) => {
   // Fetch notifications
   const fetchNotifications = async () => {
     try {
-      const data = await api.notifications.getAll(user);
-      setNotifications(data);
+      const response = await api.notifications.getAll(user);
+      const list = Array.isArray(response)
+        ? response
+        : Array.isArray(response?.notifications)
+          ? response.notifications
+          : [];
+      setNotifications(list);
     } catch (err) {
       console.error('Failed to fetch notifications', err);
+      setNotifications([]);
     }
   };
 
@@ -72,6 +78,10 @@ export const Header = ({ title }) => {
     if (path.includes('/staff/dashboard')) return 'Workstation Overview';
     if (path.includes('/staff/complaints/')) return 'Task Resolution Workspace';
     if (path.includes('/staff/complaints')) return 'Assigned Task List';
+    if (path.includes('/dashboard')) return role === 'USER' ? 'User Dashboard' : 'Dashboard';
+    if (path.includes('/my-complaints')) return 'My Complaints';
+    if (path.includes('/complaints/create')) return 'Submit Complaint';
+    if (path.includes('/complaints/')) return 'Complaint Details';
     return title || 'ResolveHub Portal';
   };
 

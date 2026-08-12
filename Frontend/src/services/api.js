@@ -1,9 +1,8 @@
 import axios from 'axios';
 import { mockAPI } from './mockData';
 
-// If VITE_USE_MOCK_API is explicitly set to 'false', we call real backend.
-// Otherwise, defaults to mock API mode for direct client-side demonstration.
-const USE_MOCK = import.meta.env.VITE_USE_MOCK_API !== 'false';
+// Prefer the real backend by default unless the app is explicitly configured for mock mode.
+const USE_MOCK = import.meta.env.VITE_USE_MOCK_API === 'true';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -111,13 +110,42 @@ export const api = {
   },
 
   complaints: {
+    create: async (formData) => {
+      if (USE_MOCK) {
+        const data = mockAPI.createComplaint(formData);
+        return data;
+      }
+      const res = await axiosInstance.post('/complaints', formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      });
+      return res.data;
+    },
     getAll: async (params = {}) => {
       if (USE_MOCK) {
         await new Promise(resolve => setTimeout(resolve, 400));
         return mockAPI.getComplaints(params);
       }
-      const res = await axiosInstance.get('/complaints', { params });
-      return res.data;
+
+      const user = JSON.parse(localStorage.getItem('cm_user') || 'null');
+      const role = String(user?.role || '').toUpperCase();
+
+      let res;
+      if (role === 'ADMIN') {
+        res = await axiosInstance.get('/admin/complaints', { params });
+      } else if (role === 'STAFF') {
+        res = await axiosInstance.get('/staff/complaints', { params });
+      } else {
+        res = await axiosInstance.get('/complaints/my', { params });
+      }
+
+      const complaints = Array.isArray(res.data?.complaints) ? res.data.complaints : [];
+      return {
+        complaints,
+        totalComplaints: complaints.length,
+        totalPages: 1,
+      };
     },
     getById: async (id) => {
       if (USE_MOCK) {
@@ -125,7 +153,7 @@ export const api = {
         return mockAPI.getComplaintById(id);
       }
       const res = await axiosInstance.get(`/complaints/${id}`);
-      return res.data;
+      return res.data.complaint || res.data;
     },
     assign: async (complaintId, staffId, actor) => {
       if (USE_MOCK) {
@@ -191,7 +219,7 @@ export const api = {
         return mockAPI.getNotifications(user);
       }
       const res = await axiosInstance.get('/notifications');
-      return res.data;
+      return res.data.notifications || res.data || [];
     },
     markRead: async (id) => {
       if (USE_MOCK) {
@@ -202,3 +230,11 @@ export const api = {
     }
   }
 };
+
+api.get = (url, config) => axiosInstance.get(url, config);
+api.post = (url, data, config) => axiosInstance.post(url, data, config);
+api.put = (url, data, config) => axiosInstance.put(url, data, config);
+api.delete = (url, config) => axiosInstance.delete(url, config);
+
+export const useMock = USE_MOCK;
+export default api;

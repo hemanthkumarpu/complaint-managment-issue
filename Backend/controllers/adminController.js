@@ -102,4 +102,92 @@ const updateComplaintStatus = async (req, res, next) => {
   }
 };
 
-module.exports = { getAllComplaints, assignComplaint, updatePriority, updateComplaintStatus };
+const getAdminStats = async (req, res, next) => {
+  try {
+    const complaints = await Complaint.find()
+      .populate('createdBy', 'name email role')
+      .populate('assignedTo', 'name email role');
+
+    const stats = {
+      total: complaints.length,
+      pending: 0,
+      assigned: 0,
+      inProgress: 0,
+      resolved: 0,
+      closed: 0,
+      reopened: 0,
+      critical: 0,
+      byStatus: {
+        PENDING: 0,
+        ASSIGNED: 0,
+        IN_PROGRESS: 0,
+        RESOLVED: 0,
+        CLOSED: 0,
+        REOPENED: 0,
+      },
+      byPriority: {
+        LOW: 0,
+        MEDIUM: 0,
+        HIGH: 0,
+        CRITICAL: 0,
+      },
+      byCategory: {},
+      overTime: [],
+    };
+
+    complaints.forEach((c) => {
+      // Status counts
+      if (c.status === 'PENDING') stats.pending++;
+      else if (c.status === 'ASSIGNED') stats.assigned++;
+      else if (c.status === 'IN_PROGRESS') stats.inProgress++;
+      else if (c.status === 'RESOLVED') stats.resolved++;
+      else if (c.status === 'CLOSED') stats.closed++;
+      else if (c.status === 'REOPENED') stats.reopened++;
+
+      if (c.priority === 'CRITICAL') stats.critical++;
+
+      // By status
+      if (stats.byStatus[c.status] !== undefined) stats.byStatus[c.status]++;
+      // By priority
+      if (stats.byPriority[c.priority] !== undefined) stats.byPriority[c.priority]++;
+      // By category
+      stats.byCategory[c.category] = (stats.byCategory[c.category] || 0) + 1;
+    });
+
+    // Format byCategory for Recharts (array of { name, value })
+    stats.byCategory = Object.keys(stats.byCategory).map((catName) => ({
+      name: catName,
+      value: stats.byCategory[catName],
+    }));
+
+    // Format overTime (last 7 days)
+    const dates = {};
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const dateStr = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      dates[dateStr] = 0;
+    }
+
+    complaints.forEach((c) => {
+      const dateStr = new Date(c.createdAt).toLocaleDateString(undefined, {
+        month: 'short',
+        day: 'numeric',
+      });
+      if (dates[dateStr] !== undefined) {
+        dates[dateStr]++;
+      }
+    });
+
+    stats.overTime = Object.keys(dates).map((dateStr) => ({
+      date: dateStr,
+      complaints: dates[dateStr],
+    }));
+
+    return res.status(200).json(stats);
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = { getAllComplaints, assignComplaint, updatePriority, updateComplaintStatus, getAdminStats };

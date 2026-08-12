@@ -12,6 +12,7 @@ import {
   ChevronRight,
   LifeBuoy,
   Flame,
+  Plus,
 } from 'lucide-react';
 
 export const Sidebar = () => {
@@ -38,7 +39,13 @@ export const Sidebar = () => {
     { to: '/staff/complaints', label: 'Assigned Work', icon: ClipboardList },
   ];
 
-  const links = role === 'ADMIN' ? adminLinks : staffLinks;
+  const userLinks = [
+    { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { to: '/my-complaints', label: 'My Complaints', icon: ClipboardList },
+    { to: '/complaints/create', label: 'Submit Complaint', icon: Plus },
+  ];
+
+  const links = role === 'ADMIN' ? adminLinks : role === 'STAFF' ? staffLinks : userLinks;
 
   return (
     <aside
@@ -82,7 +89,7 @@ export const Sidebar = () => {
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-slate-200 truncate leading-snug">{user?.name}</p>
                 <p className="text-[10px] uppercase font-bold tracking-wider text-indigo-400 mt-0.5">
-                  {role === 'ADMIN' ? 'Administrator' : 'Field Staff'}
+                  {role === 'ADMIN' ? 'Administrator' : role === 'STAFF' ? 'Field Staff' : 'Regular User'}
                 </p>
               </div>
             </div>
