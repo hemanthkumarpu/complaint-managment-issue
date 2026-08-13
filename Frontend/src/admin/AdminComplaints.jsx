@@ -115,12 +115,12 @@ export const AdminComplaints = () => {
     },
     {
       header: 'Created By',
-      accessor: (row) => row.createdBy.name,
+      accessor: (row) => row.createdBy?.name || 'Unknown',
       sortable: false,
       render: (row) => (
         <div className="flex items-center gap-1.5 text-xs text-slate-350">
           <User className="h-3.5 w-3.5 text-slate-500" />
-          <span>{row.createdBy.name}</span>
+          <span>{row.createdBy?.name || 'Unknown'}</span>
         </div>
       ),
     },
@@ -229,6 +229,7 @@ export const AdminComplaints = () => {
           onSort={handleSort}
           filterControls={filterControls}
           emptyMessage="No complaints found match your search criteria."
+          onRowClick={(row) => navigate(`/admin/complaints/${row.id}`)}
         />
       </div>
     </div>

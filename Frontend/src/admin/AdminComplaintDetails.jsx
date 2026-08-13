@@ -32,6 +32,9 @@ export const AdminComplaintDetails = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   
+  const comments = complaint?.comments || [];
+  const activityLog = complaint?.activityLog || [];
+  
   // Comment & Modals State
   const [newComment, setNewComment] = useState('');
   const [submittingComment, setSubmittingComment] = useState(false);
@@ -281,12 +284,12 @@ export const AdminComplaintDetails = () => {
 
             {/* Messages Thread */}
             <div className="space-y-4 max-h-[300px] overflow-y-auto pr-2">
-              {complaint.comments.length === 0 ? (
+              {comments.length === 0 ? (
                 <div className="py-8 text-center text-xs text-slate-500 italic">
                   No comments posted yet.
                 </div>
               ) : (
-                complaint.comments.map((comm) => {
+                comments.map((comm) => {
                   const isAdmin = comm.sender.role === 'ADMIN';
                   const isStaff = comm.sender.role === 'STAFF';
                   
@@ -428,7 +431,7 @@ export const AdminComplaintDetails = () => {
             </div>
             <div className="flex items-center justify-between text-slate-400">
               <span className="flex items-center gap-1.5"><User className="h-3.5 w-3.5 text-slate-500" />Created By:</span>
-              <span className="font-semibold text-slate-200">{complaint.createdBy.name}</span>
+              <span className="font-semibold text-slate-200">{complaint.createdBy?.name || 'Unknown'}</span>
             </div>
             <div className="flex items-center justify-between text-slate-400">
               <span className="flex items-center gap-1.5"><Calendar className="h-3.5 w-3.5 text-slate-500" />Filed Date:</span>
@@ -457,7 +460,7 @@ export const AdminComplaintDetails = () => {
               </h3>
             </div>
             <div className="space-y-4 relative before:absolute before:left-3 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-850">
-              {complaint.activityLog.map((log) => (
+              {activityLog.map((log) => (
                 <div key={log.id} className="flex gap-3 items-start relative pl-1.5">
                   <div className="h-3.5 w-3.5 rounded-full bg-slate-900 border border-slate-700 flex items-center justify-center mt-1 z-10 shadow-sm">
                     <div className="h-1.5 w-1.5 rounded-full bg-indigo-500" />
@@ -465,7 +468,7 @@ export const AdminComplaintDetails = () => {
                   <div className="space-y-0.5">
                     <p className="text-xs text-slate-200 font-semibold leading-snug">{log.details}</p>
                     <p className="text-[10px] text-slate-500 font-medium">
-                      By {log.performedBy.name} ({log.performedBy.role}) •{' '}
+                      By {log.performedBy?.name || 'System'} ({log.performedBy?.role || 'SYSTEM'}) •{' '}
                       {new Date(log.createdAt).toLocaleDateString(undefined, {
                         month: 'short',
                         day: 'numeric'

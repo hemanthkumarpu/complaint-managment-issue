@@ -93,7 +93,7 @@ export const AdminCategories = () => {
   // Filter category list locally
   const filteredCategories = categories.filter((c) =>
     c.name.toLowerCase().includes(search.toLowerCase()) ||
-    c.description.toLowerCase().includes(search.toLowerCase())
+    (c.description || '').toLowerCase().includes(search.toLowerCase())
   );
 
   // Table Columns
