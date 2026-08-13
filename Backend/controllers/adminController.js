@@ -1,5 +1,7 @@
 const Complaint = require('../models/Complaint');
 const User = require('../models/User');
+const { createNotification, notifyAdmins } = require('../utils/notification');
+const { findComplaint } = require('../utils/complaintHelper');
 
 const getAllComplaints = async (req, res, next) => {
   try {
@@ -22,7 +24,7 @@ const assignComplaint = async (req, res, next) => {
       return res.status(400).json({ message: 'assignedTo is required' });
     }
 
-    const complaint = await Complaint.findById(req.params.id);
+    const complaint = await findComplaint(req.params.id);
     if (!complaint) {
       return res.status(404).json({ message: 'Complaint not found' });
     }
@@ -39,6 +41,22 @@ const assignComplaint = async (req, res, next) => {
 
     await complaint.save();
 
+    // Notify assigned staff
+    await createNotification({
+      recipient: staffUser._id,
+      complaint: complaint._id,
+      message: `You have been assigned to complaint: "${complaint.title}"`,
+      type: 'COMPLAINT_ASSIGNED',
+    });
+
+    // Notify complaint creator
+    await createNotification({
+      recipient: complaint.createdBy,
+      complaint: complaint._id,
+      message: `Your complaint "${complaint.title}" has been assigned to ${staffUser.name}`,
+      type: 'COMPLAINT_ASSIGNED',
+    });
+
     return res.status(200).json({ message: 'Complaint assigned successfully', complaint });
   } catch (error) {
     next(error);
@@ -53,7 +71,7 @@ const updatePriority = async (req, res, next) => {
       return res.status(400).json({ message: 'priority is required' });
     }
 
-    const complaint = await Complaint.findById(req.params.id);
+    const complaint = await findComplaint(req.params.id);
     if (!complaint) {
       return res.status(404).json({ message: 'Complaint not found' });
     }
@@ -75,7 +93,7 @@ const updateComplaintStatus = async (req, res, next) => {
       return res.status(400).json({ message: 'status is required' });
     }
 
-    const complaint = await Complaint.findById(req.params.id);
+    const complaint = await findComplaint(req.params.id);
     if (!complaint) {
       return res.status(404).json({ message: 'Complaint not found' });
     }
@@ -95,6 +113,24 @@ const updateComplaintStatus = async (req, res, next) => {
 
     complaint.status = status;
     await complaint.save();
+
+    // Notify creator of status change
+    await createNotification({
+      recipient: complaint.createdBy,
+      complaint: complaint._id,
+      message: `Your complaint "${complaint.title}" status changed to ${status.replace('_', ' ')}`,
+      type: 'STATUS_CHANGED',
+    });
+
+    // If assigned to staff, notify staff as well
+    if (complaint.assignedTo) {
+      await createNotification({
+        recipient: complaint.assignedTo,
+        complaint: complaint._id,
+        message: `Complaint "${complaint.title}" status changed to ${status.replace('_', ' ')}`,
+        type: 'STATUS_CHANGED',
+      });
+    }
 
     return res.status(200).json({ message: 'Complaint status updated successfully', complaint });
   } catch (error) {

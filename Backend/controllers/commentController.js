@@ -1,16 +1,19 @@
 const Comment = require('../models/Comment');
 const Complaint = require('../models/Complaint');
+const { createNotification, notifyAdmins } = require('../utils/notification');
+const { findComplaint } = require('../utils/complaintHelper');
 
 const addComment = async (req, res, next) => {
   try {
-    const { text } = req.body;
+    const { text, message } = req.body;
+    const commentBody = (text || message || '').trim();
     const complaintId = req.params.id;
 
-    if (!text) {
+    if (!commentBody) {
       return res.status(400).json({ message: 'text is required' });
     }
 
-    const complaint = await Complaint.findById(complaintId);
+    const complaint = await findComplaint(complaintId);
     if (!complaint) {
       return res.status(404).json({ message: 'Complaint not found' });
     }
@@ -23,12 +26,39 @@ const addComment = async (req, res, next) => {
     }
 
     const comment = await Comment.create({
-      complaint: complaintId,
+      complaint: complaint._id,
       user: req.user._id,
-      message: text.trim(),
+      message: commentBody,
     });
 
     const populatedComment = await comment.populate('user', 'name email role');
+
+    // Notify other parties
+    const isCreator = String(complaint.createdBy) === String(req.user._id);
+    if (isCreator) {
+      if (complaint.assignedTo) {
+        await createNotification({
+          recipient: complaint.assignedTo,
+          complaint: complaint._id,
+          message: `New message on complaint "${complaint.title}" from ${req.user.name}`,
+          type: 'COMMENT_ADDED',
+        });
+      } else {
+        await notifyAdmins({
+          complaint: complaint._id,
+          message: `New comment on complaint "${complaint.title}" from user ${req.user.name}`,
+          type: 'COMMENT_ADDED',
+        });
+      }
+    } else {
+      // Staff or Admin commented -> notify creator
+      await createNotification({
+        recipient: complaint.createdBy,
+        complaint: complaint._id,
+        message: `New comment on complaint "${complaint.title}" from ${req.user.name} (${req.user.role})`,
+        type: 'COMMENT_ADDED',
+      });
+    }
 
     return res.status(201).json({ message: 'Comment added successfully', comment: populatedComment });
   } catch (error) {
@@ -40,7 +70,7 @@ const getComments = async (req, res, next) => {
   try {
     const complaintId = req.params.id;
 
-    const complaint = await Complaint.findById(complaintId);
+    const complaint = await findComplaint(complaintId);
     if (!complaint) {
       return res.status(404).json({ message: 'Complaint not found' });
     }
@@ -52,7 +82,7 @@ const getComments = async (req, res, next) => {
       }
     }
 
-    const comments = await Comment.find({ complaint: complaintId })
+    const comments = await Comment.find({ complaint: complaint._id })
       .populate('user', 'name email role')
       .sort({ createdAt: -1 });
 

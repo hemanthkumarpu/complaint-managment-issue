@@ -1,5 +1,6 @@
 const Complaint = require('../models/Complaint');
-const { notifyAdmins } = require('../utils/notification');
+const { createNotification, notifyAdmins } = require('../utils/notification');
+const { findComplaint, getComplaintQuery } = require('../utils/complaintHelper');
 
 const canEditComplaint = (complaint, user) => {
   if (user.role === 'ADMIN') {
@@ -66,7 +67,7 @@ const getMyComplaints = async (req, res, next) => {
 
 const getComplaintById = async (req, res, next) => {
   try {
-    const complaint = await Complaint.findById(req.params.id)
+    const complaint = await findComplaint(req.params.id)
       .populate('createdBy', 'name email role')
       .populate('assignedTo', 'name email role');
 
@@ -88,7 +89,7 @@ const getComplaintById = async (req, res, next) => {
 
 const updateComplaint = async (req, res, next) => {
   try {
-    const complaint = await Complaint.findById(req.params.id);
+    const complaint = await findComplaint(req.params.id);
 
     if (!complaint) {
       return res.status(404).json({ message: 'Complaint not found' });
@@ -125,7 +126,7 @@ const updateComplaint = async (req, res, next) => {
 
 const deleteComplaint = async (req, res, next) => {
   try {
-    const complaint = await Complaint.findById(req.params.id);
+    const complaint = await findComplaint(req.params.id);
 
     if (!complaint) {
       return res.status(404).json({ message: 'Complaint not found' });
@@ -135,7 +136,7 @@ const deleteComplaint = async (req, res, next) => {
       return res.status(403).json({ message: 'Access denied' });
     }
 
-    await Complaint.findByIdAndDelete(req.params.id);
+    await Complaint.findOneAndDelete(getComplaintQuery(req.params.id));
     return res.status(200).json({ message: 'Complaint deleted successfully' });
   } catch (error) {
     next(error);
@@ -144,7 +145,7 @@ const deleteComplaint = async (req, res, next) => {
 
 const acceptResolution = async (req, res, next) => {
   try {
-    const complaint = await Complaint.findById(req.params.id);
+    const complaint = await findComplaint(req.params.id);
 
     if (!complaint) {
       return res.status(404).json({ message: 'Complaint not found' });
@@ -157,6 +158,21 @@ const acceptResolution = async (req, res, next) => {
     complaint.status = 'CLOSED';
     await complaint.save();
 
+    if (complaint.assignedTo) {
+      await createNotification({
+        recipient: complaint.assignedTo,
+        complaint: complaint._id,
+        message: `Resolution accepted for complaint "${complaint.title}". Ticket closed.`,
+        type: 'STATUS_CHANGED',
+      });
+    }
+
+    await notifyAdmins({
+      complaint: complaint._id,
+      message: `Complaint "${complaint.title}" has been closed.`,
+      type: 'STATUS_CHANGED',
+    });
+
     return res.status(200).json({ message: 'Complaint resolution accepted and closed', complaint });
   } catch (error) {
     next(error);
@@ -166,7 +182,7 @@ const acceptResolution = async (req, res, next) => {
 const rejectResolution = async (req, res, next) => {
   try {
     const { reason } = req.body;
-    const complaint = await Complaint.findById(req.params.id);
+    const complaint = await findComplaint(req.params.id);
 
     if (!complaint) {
       return res.status(404).json({ message: 'Complaint not found' });
@@ -181,6 +197,21 @@ const rejectResolution = async (req, res, next) => {
       complaint.resolutionNote = `[REOPEN REASON]: ${reason}`;
     }
     await complaint.save();
+
+    if (complaint.assignedTo) {
+      await createNotification({
+        recipient: complaint.assignedTo,
+        complaint: complaint._id,
+        message: `Resolution rejected for complaint "${complaint.title}". Ticket reopened. Reason: ${reason || 'Not specified'}`,
+        type: 'REOPENED',
+      });
+    }
+
+    await notifyAdmins({
+      complaint: complaint._id,
+      message: `Complaint "${complaint.title}" was REOPENED by user.`,
+      type: 'REOPENED',
+    });
 
     return res.status(200).json({ message: 'Complaint reopened successfully', complaint });
   } catch (error) {

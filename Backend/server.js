@@ -1,14 +1,14 @@
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '.env') });
+
 const express = require('express');
 const cors = require('cors');
-const path = require('path');
 const bcrypt = require('bcryptjs');
 const connectDB = require('./config/db');
 const routes = require('./routes');
 const User = require('./models/User');
 const Category = require('./models/Category');
 const { errorHandler, notFound } = require('./middleware/errorMiddleware');
-
-require('dotenv').config({ path: path.join(__dirname, '.env') });
 
 const app = express();
 const port = process.env.PORT || 5000;
@@ -88,4 +88,8 @@ const startServer = async () => {
   }
 };
 
-startServer();
+if (require.main === module) {
+  startServer();
+}
+
+module.exports = { app, startServer };

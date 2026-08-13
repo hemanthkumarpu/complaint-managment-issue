@@ -1,4 +1,6 @@
 const Complaint = require('../models/Complaint');
+const { createNotification, notifyAdmins } = require('../utils/notification');
+const { findComplaint } = require('../utils/complaintHelper');
 
 const getAssignedComplaints = async (req, res, next) => {
   try {
@@ -15,7 +17,7 @@ const getAssignedComplaints = async (req, res, next) => {
 
 const getAssignedComplaintById = async (req, res, next) => {
   try {
-    const complaint = await Complaint.findById(req.params.id)
+    const complaint = await findComplaint(req.params.id)
       .populate('createdBy', 'name email role department')
       .populate('assignedTo', 'name email role department');
 
@@ -41,20 +43,22 @@ const updateStatus = async (req, res, next) => {
       return res.status(400).json({ message: 'status is required' });
     }
 
-    const complaint = await Complaint.findById(req.params.id);
+    const complaint = await findComplaint(req.params.id);
     if (!complaint) {
       return res.status(404).json({ message: 'Complaint not found' });
     }
 
     if (!complaint.assignedTo || String(complaint.assignedTo) !== String(req.user._id)) {
-      return res.status(403).json({ message: 'Access denied' });
+      if (req.user.role !== 'ADMIN') {
+        return res.status(403).json({ message: 'Access denied' });
+      }
     }
 
     const allowedTransitions = {
       ASSIGNED: ['IN_PROGRESS'],
       IN_PROGRESS: ['RESOLVED'],
       RESOLVED: ['CLOSED', 'REOPENED'],
-      REOPENED: ['ASSIGNED'],
+      REOPENED: ['ASSIGNED', 'IN_PROGRESS'],
     };
 
     const currentStatus = complaint.status;
@@ -67,6 +71,14 @@ const updateStatus = async (req, res, next) => {
     complaint.status = status;
     await complaint.save();
 
+    // Notify creator
+    await createNotification({
+      recipient: complaint.createdBy,
+      complaint: complaint._id,
+      message: `Your complaint "${complaint.title}" is now ${status.replace('_', ' ')}`,
+      type: 'STATUS_CHANGED',
+    });
+
     return res.status(200).json({ message: 'Status updated successfully', complaint });
   } catch (error) {
     next(error);
@@ -77,22 +89,39 @@ const resolveComplaint = async (req, res, next) => {
   try {
     const { resolutionNote } = req.body;
 
-    const complaint = await Complaint.findById(req.params.id);
+    const complaint = await findComplaint(req.params.id);
     if (!complaint) {
       return res.status(404).json({ message: 'Complaint not found' });
     }
 
     if (!complaint.assignedTo || String(complaint.assignedTo) !== String(req.user._id)) {
-      return res.status(403).json({ message: 'Access denied' });
+      if (req.user.role !== 'ADMIN') {
+        return res.status(403).json({ message: 'Access denied' });
+      }
     }
 
-    if (!['IN_PROGRESS', 'REOPENED'].includes(complaint.status)) {
-      return res.status(400).json({ message: 'Complaint must be in progress or reopened before resolution' });
+    if (!['IN_PROGRESS', 'REOPENED', 'ASSIGNED'].includes(complaint.status)) {
+      return res.status(400).json({ message: 'Complaint must be in progress before resolution' });
     }
 
     complaint.status = 'RESOLVED';
-    complaint.resolutionNote = resolutionNote || complaint.resolutionNote;
+    complaint.resolutionNote = resolutionNote || complaint.resolutionNote || 'Resolved by staff';
     await complaint.save();
+
+    // Notify creator to review and accept/reopen resolution
+    await createNotification({
+      recipient: complaint.createdBy,
+      complaint: complaint._id,
+      message: `Your complaint "${complaint.title}" has been RESOLVED. Please review and verify.`,
+      type: 'RESOLVED',
+    });
+
+    // Notify admins
+    await notifyAdmins({
+      complaint: complaint._id,
+      message: `Complaint "${complaint.title}" has been marked RESOLVED by staff.`,
+      type: 'RESOLVED',
+    });
 
     return res.status(200).json({ message: 'Complaint resolved successfully', complaint });
   } catch (error) {

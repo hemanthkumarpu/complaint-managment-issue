@@ -29,6 +29,9 @@ const register = async (req, res, next) => {
       return res.status(409).json({ message: 'User already exists' });
     }
 
+    const requestedRole = (req.body.role || 'USER').toUpperCase();
+    const assignedRole = ['USER', 'STAFF'].includes(requestedRole) ? requestedRole : 'USER';
+
     const hashedPassword = await bcrypt.hash(password, 10);
     const user = await User.create({
       name: name.trim(),
@@ -36,7 +39,7 @@ const register = async (req, res, next) => {
       password: hashedPassword,
       phone,
       department,
-      role: 'USER',
+      role: assignedRole,
     });
 
     return res.status(201).json({
