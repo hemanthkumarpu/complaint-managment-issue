@@ -48,11 +48,11 @@ export const AdminComplaints = () => {
         sortBy: sortField,
         sortOrder,
         page,
-        limit: 8, // Fit nicely on screen
+        limit: 8,
       });
-      setComplaints(data.complaints);
-      setTotalPages(data.totalPages);
-      setTotalCount(data.totalComplaints);
+      setComplaints(data.complaints || []);
+      setTotalPages(data.totalPages || 1);
+      setTotalCount(data.totalComplaints || 0);
     } catch (err) {
       console.error('Failed to load complaints', err);
     } finally {
@@ -64,7 +64,6 @@ export const AdminComplaints = () => {
     loadComplaints();
   }, [search, selectedCategory, selectedPriority, selectedStatus, sortField, sortOrder, page]);
 
-  // Handle page resets on filter change
   const handleFilterChange = (setter, value) => {
     setter(value);
     setPage(1);
@@ -86,7 +85,7 @@ export const AdminComplaints = () => {
       header: 'ID',
       accessor: 'id',
       sortable: true,
-      render: (row) => <span className="font-mono font-bold text-indigo-400">{row.id}</span>,
+      render: (row) => <span className="font-mono font-bold text-indigo-700 dark:text-indigo-400">{row.id}</span>,
     },
     {
       header: 'Title & Category',
@@ -94,8 +93,8 @@ export const AdminComplaints = () => {
       sortable: true,
       render: (row) => (
         <div className="max-w-xs sm:max-w-md truncate">
-          <p className="font-semibold text-slate-200 truncate">{row.title}</p>
-          <span className="text-[10px] text-slate-500 font-medium bg-slate-900 px-1.5 py-0.5 rounded border border-slate-800 uppercase mt-0.5 inline-block">
+          <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">{row.title}</p>
+          <span className="text-[10px] text-slate-600 dark:text-slate-400 font-medium bg-slate-100 dark:bg-slate-900 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-800 uppercase mt-0.5 inline-block">
             {row.category}
           </span>
         </div>
@@ -118,8 +117,8 @@ export const AdminComplaints = () => {
       accessor: (row) => row.createdBy?.name || 'Unknown',
       sortable: false,
       render: (row) => (
-        <div className="flex items-center gap-1.5 text-xs text-slate-350">
-          <User className="h-3.5 w-3.5 text-slate-500" />
+        <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+          <User className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
           <span>{row.createdBy?.name || 'Unknown'}</span>
         </div>
       ),
@@ -130,11 +129,11 @@ export const AdminComplaints = () => {
       sortable: false,
       render: (row) => (
         <div className="flex items-center gap-1.5 text-xs">
-          <UserCheck className="h-3.5 w-3.5 text-slate-500" />
+          <UserCheck className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
           {row.assignedStaff ? (
-            <span className="text-slate-300 font-medium">{row.assignedStaff.name}</span>
+            <span className="text-slate-800 dark:text-slate-200 font-medium">{row.assignedStaff.name}</span>
           ) : (
-            <span className="text-slate-500 italic font-normal">Unassigned</span>
+            <span className="text-slate-400 dark:text-slate-500 italic font-normal">Unassigned</span>
           )}
         </div>
       ),
@@ -144,8 +143,8 @@ export const AdminComplaints = () => {
       accessor: 'createdAt',
       sortable: true,
       render: (row) => (
-        <div className="flex items-center gap-1.5 text-xs text-slate-400">
-          <Calendar className="h-3.5 w-3.5 text-slate-500" />
+        <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+          <Calendar className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
           <span>
             {new Date(row.createdAt).toLocaleDateString(undefined, {
               month: 'short',
@@ -164,7 +163,7 @@ export const AdminComplaints = () => {
       <select
         value={selectedCategory}
         onChange={(e) => handleFilterChange(setSelectedCategory, e.target.value)}
-        className="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 focus:outline-none focus:border-indigo-500 smooth-transition"
+        className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-indigo-500 smooth-transition cursor-pointer"
       >
         <option value="">All Categories</option>
         {categories.map((cat) => (
@@ -177,7 +176,7 @@ export const AdminComplaints = () => {
       <select
         value={selectedPriority}
         onChange={(e) => handleFilterChange(setSelectedPriority, e.target.value)}
-        className="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 focus:outline-none focus:border-indigo-500 smooth-transition"
+        className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-indigo-500 smooth-transition cursor-pointer"
       >
         <option value="">All Priorities</option>
         <option value="LOW">Low</option>
@@ -189,7 +188,7 @@ export const AdminComplaints = () => {
       <select
         value={selectedStatus}
         onChange={(e) => handleFilterChange(setSelectedStatus, e.target.value)}
-        className="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 focus:outline-none focus:border-indigo-500 smooth-transition"
+        className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-indigo-500 smooth-transition cursor-pointer"
       >
         <option value="">All Statuses</option>
         <option value="PENDING">Pending</option>
@@ -203,17 +202,17 @@ export const AdminComplaints = () => {
   );
 
   return (
-    <div className="flex-1 p-6 space-y-6 page-fade-in">
-      <div className="flex items-center justify-between border-b border-slate-850 pb-4">
+    <div className="flex-1 space-y-6 page-fade-in font-sans pb-12">
+      <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
         <div>
-          <h2 className="text-xl font-bold tracking-wide text-slate-100">Complaints Repository</h2>
-          <p className="text-xs text-slate-400 mt-1">
+          <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Complaints Repository</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             Search, filter, assign, and track all submitted service requests ({totalCount} total).
           </p>
         </div>
       </div>
 
-      <div className="glass-panel p-6 rounded-xl border border-slate-800/40 shadow-xl">
+      <div className="bg-white dark:bg-[#111827] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
         <DataTable
           columns={columns}
           data={complaints}
@@ -228,7 +227,7 @@ export const AdminComplaints = () => {
           sortOrder={sortOrder}
           onSort={handleSort}
           filterControls={filterControls}
-          emptyMessage="No complaints found match your search criteria."
+          emptyMessage="No complaints found matching your search criteria."
           onRowClick={(row) => navigate(`/admin/complaints/${row.id}`)}
         />
       </div>

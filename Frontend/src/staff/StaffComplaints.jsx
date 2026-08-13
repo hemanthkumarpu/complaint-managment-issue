@@ -25,10 +25,12 @@ export const StaffComplaints = () => {
   const [page, setPage] = useState(1);
 
   const loadComplaints = async () => {
+    if (!user) return;
     setLoading(true);
     try {
+      const staffId = user.id || user._id;
       const data = await api.complaints.getAll({
-        staffId: user.id,
+        staffId,
         search,
         priority: selectedPriority,
         status: selectedStatus,
@@ -37,9 +39,9 @@ export const StaffComplaints = () => {
         page,
         limit: 8,
       });
-      setComplaints(data.complaints);
-      setTotalPages(data.totalPages);
-      setTotalCount(data.totalComplaints);
+      setComplaints(data.complaints || []);
+      setTotalPages(data.totalPages || 1);
+      setTotalCount(data.totalComplaints || 0);
     } catch (err) {
       console.error('Failed to load staff complaints', err);
     } finally {
@@ -48,7 +50,9 @@ export const StaffComplaints = () => {
   };
 
   useEffect(() => {
-    loadComplaints();
+    if (user) {
+      loadComplaints();
+    }
   }, [user, search, selectedPriority, selectedStatus, sortField, sortOrder, page]);
 
   const handleFilterChange = (setter, value) => {
@@ -72,7 +76,7 @@ export const StaffComplaints = () => {
       header: 'ID',
       accessor: 'id',
       sortable: true,
-      render: (row) => <span className="font-mono font-bold text-indigo-400">{row.id}</span>,
+      render: (row) => <span className="font-mono font-bold text-indigo-700 dark:text-indigo-400">{row.id}</span>,
     },
     {
       header: 'Complaint Details',
@@ -80,8 +84,8 @@ export const StaffComplaints = () => {
       sortable: true,
       render: (row) => (
         <div className="max-w-xs sm:max-w-md truncate">
-          <p className="font-semibold text-slate-200 truncate">{row.title}</p>
-          <div className="flex items-center gap-1 mt-0.5 text-slate-500 text-[10px]">
+          <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">{row.title}</p>
+          <div className="flex items-center gap-1 mt-0.5 text-slate-500 dark:text-slate-400 text-[10px]">
             <Tag className="h-3 w-3" />
             <span className="uppercase">{row.category}</span>
           </div>
@@ -105,8 +109,8 @@ export const StaffComplaints = () => {
       accessor: 'updatedAt',
       sortable: true,
       render: (row) => (
-        <div className="flex items-center gap-1.5 text-xs text-slate-400">
-          <Calendar className="h-3.5 w-3.5 text-slate-500" />
+        <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+          <Calendar className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
           <span>
             {new Date(row.updatedAt).toLocaleDateString(undefined, {
               month: 'short',
@@ -125,7 +129,7 @@ export const StaffComplaints = () => {
       <select
         value={selectedPriority}
         onChange={(e) => handleFilterChange(setSelectedPriority, e.target.value)}
-        className="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 focus:outline-none focus:border-indigo-500 smooth-transition"
+        className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-indigo-500 smooth-transition cursor-pointer"
       >
         <option value="">All Priorities</option>
         <option value="LOW">Low</option>
@@ -137,7 +141,7 @@ export const StaffComplaints = () => {
       <select
         value={selectedStatus}
         onChange={(e) => handleFilterChange(setSelectedStatus, e.target.value)}
-        className="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 focus:outline-none focus:border-indigo-500 smooth-transition"
+        className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-indigo-500 smooth-transition cursor-pointer"
       >
         <option value="">All Statuses</option>
         <option value="ASSIGNED">Assigned</option>
@@ -150,15 +154,15 @@ export const StaffComplaints = () => {
   );
 
   return (
-    <div className="flex-1 p-6 space-y-6 page-fade-in">
-      <div className="border-b border-slate-850 pb-4">
-        <h2 className="text-xl font-bold tracking-wide text-slate-100">Assigned Tasks Directory</h2>
-        <p className="text-xs text-slate-400 mt-1">
+    <div className="flex-1 space-y-6 page-fade-in font-sans pb-12">
+      <div className="border-b border-slate-200 dark:border-slate-800 pb-4">
+        <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Assigned Tasks Directory</h2>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
           Review, search, and update status settings for all service requests assigned to you ({totalCount} total).
         </p>
       </div>
 
-      <div className="glass-panel p-6 rounded-xl border border-slate-800/40 shadow-xl">
+      <div className="bg-white dark:bg-[#111827] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
         <DataTable
           columns={columns}
           data={complaints}

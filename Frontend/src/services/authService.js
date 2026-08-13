@@ -1,48 +1,56 @@
 import api, { useMock } from './api';
 import { getUsers, saveUsers } from '../utils/mockDb';
 
+const storeAuthSession = (token, user) => {
+  localStorage.setItem('cm_token', token);
+  localStorage.setItem('cm_user', JSON.stringify(user));
+  localStorage.setItem('token', token);
+  localStorage.setItem('user', JSON.stringify(user));
+};
+
+const clearAuthSession = () => {
+  localStorage.removeItem('cm_token');
+  localStorage.removeItem('cm_user');
+  localStorage.removeItem('token');
+  localStorage.removeItem('user');
+};
+
 export const login = async (email, password) => {
   if (useMock) {
-    // Delay to simulate network latency
     await new Promise((resolve) => setTimeout(resolve, 800));
 
     const users = getUsers();
     const user = users.find((u) => u.email.toLowerCase() === email.toLowerCase());
 
-    if (!user) {
+    if (!user || user.password !== password) {
       throw new Error('Invalid email or password.');
     }
 
-    if (user.password !== password) {
-      throw new Error('Invalid email or password.');
-    }
-
-    // Return mock JWT and user info
     const token = `mock-jwt-token-for-${user.id}`;
     const userResponse = {
       id: user.id,
       name: user.name,
       email: user.email,
-      role: user.role,
+      role: user.role.toUpperCase(),
       createdAt: user.createdAt,
     };
 
-    localStorage.setItem('token', token);
-    localStorage.setItem('user', JSON.stringify(userResponse));
-
+    storeAuthSession(token, userResponse);
     return { token, user: userResponse };
   } else {
-    const response = await api.post('/auth/login', { email, password });
-    const { token, user } = response.data;
-    
-    localStorage.setItem('token', token);
-    localStorage.setItem('user', JSON.stringify(user));
-    
-    return response.data;
+    const data = await api.auth.login(email, password);
+    const { token, user } = data;
+    const normalizedUser = {
+      ...user,
+      id: user.id || user._id,
+      role: user.role ? String(user.role).toUpperCase() : 'USER',
+    };
+    storeAuthSession(token, normalizedUser);
+    return { token, user: normalizedUser };
   }
 };
 
-export const register = async (name, email, password, role = 'user') => {
+export const register = async (name, email, password, role = 'USER') => {
   if (useMock) {
     await new Promise((resolve) => setTimeout(resolve, 800));
 
@@ -57,8 +65,8 @@ export const register = async (name, email, password, role = 'user') => {
       id: `usr-${users.length + 1}`,
       name,
       email,
-      password, // In a real backend this would be hashed
-      role,
+      password,
+      role: role.toUpperCase(),
       createdAt: new Date().toISOString(),
     };
 
@@ -74,33 +82,32 @@ export const register = async (name, email, password, role = 'user') => {
       createdAt: newUser.createdAt,
     };
 
-    localStorage.setItem('token', token);
-    localStorage.setItem('user', JSON.stringify(userResponse));
-
+    storeAuthSession(token, userResponse);
     return { token, user: userResponse };
   } else {
-    const response = await api.post('/auth/register', { name, email, password, role });
-    const { token, user } = response.data;
-    
-    localStorage.setItem('token', token);
-    localStorage.setItem('user', JSON.stringify(user));
-    
-    return response.data;
+    const data = await api.auth.register({ name, email, password, role });
+    const { token, user } = data;
+    const normalizedUser = {
+      ...user,
+      id: user.id || user._id,
+      role: user.role ? String(user.role).toUpperCase() : 'USER',
+    };
+    storeAuthSession(token, normalizedUser);
+    return { token, user: normalizedUser };
   }
 };
 
 export const logout = () => {
-  localStorage.removeItem('token');
-  localStorage.removeItem('user');
+  clearAuthSession();
 };
 
 export const getMe = async () => {
   if (useMock) {
-    const userStr = localStorage.getItem('user');
+    const userStr = localStorage.getItem('cm_user') || localStorage.getItem('user');
     if (!userStr) throw new Error('Not authenticated');
     return JSON.parse(userStr);
   } else {
-    const response = await api.get('/auth/me');
-    return response.data;
+    const data = await api.auth.getCurrentUser();
+    return data.user || data;
   }
 };

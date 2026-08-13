@@ -13,28 +13,28 @@ const Select = ({
   ...props
 }) => {
   return (
-    <div className={`w-full flex flex-col gap-1.5 ${className}`}>
+    <div className={`w-full flex flex-col gap-1.5 font-sans ${className}`}>
       {label && (
-        <label className="text-sm font-semibold text-slate-700 flex items-center gap-1">
+        <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1">
           {label}
           {required && <span className="text-rose-500 font-bold">*</span>}
         </label>
       )}
-      <div className="relative rounded-xl shadow-sm">
+      <div className="relative rounded-2xl shadow-xs">
         {Icon && (
-          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-            <Icon className="w-5 h-5" />
+          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 dark:text-slate-500">
+            <Icon className="w-4 h-4" />
           </div>
         )}
         <select
           value={value}
           onChange={onChange}
           required={required}
-          className={`w-full rounded-xl border py-2.5 px-3.5 text-sm transition-all duration-200 outline-none appearance-none bg-no-repeat bg-[right_14px_center] bg-[length:16px] cursor-pointer
-            ${Icon ? 'pl-11' : ''}
+          className={`w-full rounded-xl border py-2.5 px-3.5 text-xs md:text-sm transition-all duration-200 outline-none appearance-none bg-no-repeat bg-[right_14px_center] bg-[length:16px] cursor-pointer
+            ${Icon ? 'pl-10' : ''}
             ${error
-              ? 'border-rose-300 bg-rose-50/20 text-rose-900 focus:border-rose-500 focus:ring-1 focus:ring-rose-500'
-              : 'border-slate-200 bg-white text-slate-800 focus:border-primary-500 focus:ring-1 focus:ring-primary-500'
+              ? 'border-rose-300 dark:border-rose-500/40 bg-rose-50/50 dark:bg-rose-500/10 text-rose-900 dark:text-rose-200 focus:border-rose-500 focus:ring-1 focus:ring-rose-500'
+              : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/90 text-slate-900 dark:text-slate-100 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500'
             }
           `}
           style={{
@@ -44,14 +44,14 @@ const Select = ({
         >
           {placeholder && <option value="" disabled>{placeholder}</option>}
           {options.map((opt) => (
-            <option key={opt.value} value={opt.value}>
+            <option key={opt.value} value={opt.value} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
               {opt.label}
             </option>
           ))}
         </select>
       </div>
       {error && (
-        <span className="text-xs text-rose-500 font-medium mt-0.5">{error}</span>
+        <span className="text-xs text-rose-600 dark:text-rose-400 font-medium mt-0.5">{error}</span>
       )}
     </div>
   );

@@ -1,18 +1,16 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { UserPlus, User, Mail, Lock, ShieldAlert, AlertCircle } from 'lucide-react';
-import Input from '../components/Input';
-import Select from '../components/Select';
-import Button from '../components/Button';
+import { UserPlus, User, Mail, Lock, ShieldAlert, AlertCircle, Flame } from 'lucide-react';
+import ThemeToggle from '../components/ThemeToggle';
 
-const Register = () => {
+export const Register = () => {
   const { register } = useAuth();
   const navigate = useNavigate();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState('user');
+  const [role, setRole] = useState('USER');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   
@@ -23,8 +21,8 @@ const Register = () => {
     e.preventDefault();
     setError('');
 
-    // Field Validations
-    if (!name || !email || !password || !confirmPassword) {
+    // Validations
+    if (!name.trim() || !email.trim() || !password || !confirmPassword) {
       setError('Please fill in all fields.');
       return;
     }
@@ -41,8 +39,13 @@ const Register = () => {
 
     setLoading(true);
     try {
-      await register(name, email, password, role);
-      navigate('/dashboard');
+      const user = await register(name.trim(), email.trim(), password, role);
+      const userRole = String(user?.role || role).toUpperCase();
+      if (userRole === 'STAFF') {
+        navigate('/staff/dashboard', { replace: true });
+      } else {
+        navigate('/user/dashboard', { replace: true });
+      }
     } catch (err) {
       setError(err.message || 'Registration failed. Please try again.');
     } finally {
@@ -50,96 +53,148 @@ const Register = () => {
     }
   };
 
-  const roleOptions = [
-    { value: 'user', label: 'Citizen / Student (Submit complaints)' },
-    { value: 'staff', label: 'Resolver / Administrative Staff (Manage complaints)' },
-  ];
-
   return (
-    <div className="space-y-6 font-sans">
-      <div className="text-center sm:text-left">
-        <h2 className="text-2xl font-black text-slate-800 tracking-tight flex items-center justify-center sm:justify-start gap-2">
-          <UserPlus className="w-6 h-6 text-primary-600" />
-          Create Account
-        </h2>
-        <p className="text-xs text-slate-400 mt-1">
-          Register to file complaints and track resolutions.
-        </p>
-      </div>
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#0b0f19] px-4 py-8 relative overflow-hidden font-sans smooth-transition">
+      {/* Background ambient lighting */}
+      <div className="absolute top-1/4 left-1/4 -translate-x-1/2 -translate-y-1/2 w-96 h-96 rounded-full bg-indigo-500/5 dark:bg-indigo-500/10 blur-3xl pointer-events-none" />
+      <div className="absolute bottom-1/4 right-1/4 translate-x-1/2 translate-y-1/2 w-96 h-96 rounded-full bg-sky-500/5 dark:bg-sky-500/10 blur-3xl pointer-events-none" />
 
-      {error && (
-        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-100 text-rose-800 text-xs font-semibold flex items-center gap-2 animate-shake">
-          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-          <span>{error}</span>
+      {/* Card container */}
+      <div className="max-w-lg w-full bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-3xl p-8 shadow-xl z-10 page-fade-in space-y-6">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-2xl bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border border-indigo-500/20">
+              <UserPlus className="h-6 w-6" />
+            </div>
+            <div>
+              <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 font-heading">
+                Create an Account
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                ResolveHub Issue Management
+              </p>
+            </div>
+          </div>
+          <ThemeToggle />
         </div>
-      )}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <Input
-          label="Full Name"
-          type="text"
-          placeholder="John Doe"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          icon={User}
-          required
-        />
+        {error && (
+          <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-start gap-2.5 text-xs text-rose-700 dark:text-rose-300">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+            <span>{error}</span>
+          </div>
+        )}
 
-        <Input
-          label="Email Address"
-          type="email"
-          placeholder="johndoe@college.edu"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          icon={Mail}
-          required
-        />
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+              Full Name
+            </label>
+            <div className="relative">
+              <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 dark:text-slate-500" />
+              <input
+                type="text"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Jane Citizen"
+                className="pl-10 pr-4 py-2.5 w-full bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-xl text-xs md:text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 smooth-transition"
+              />
+            </div>
+          </div>
 
-        <Select
-          label="Account Designation / Role"
-          options={roleOptions}
-          value={role}
-          onChange={(e) => setRole(e.target.value)}
-          icon={ShieldAlert}
-          required
-        />
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+              Email Address
+            </label>
+            <div className="relative">
+              <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 dark:text-slate-500" />
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="citizen@test.com"
+                className="pl-10 pr-4 py-2.5 w-full bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-xl text-xs md:text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 smooth-transition"
+              />
+            </div>
+          </div>
 
-        <Input
-          label="Password"
-          type="password"
-          placeholder="••••••••"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          icon={Lock}
-          required
-        />
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+              Account Role Designation
+            </label>
+            <div className="relative">
+              <ShieldAlert className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 dark:text-slate-500 pointer-events-none" />
+              <select
+                value={role}
+                onChange={(e) => setRole(e.target.value)}
+                className="pl-10 pr-4 py-2.5 w-full bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-xl text-xs md:text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 smooth-transition cursor-pointer"
+              >
+                <option value="USER">USER - Citizen / Submitter (File & Track Complaints)</option>
+                <option value="STAFF">STAFF - Resolver / Administrative Officer (Resolve Complaints)</option>
+              </select>
+            </div>
+          </div>
 
-        <Input
-          label="Confirm Password"
-          type="password"
-          placeholder="••••••••"
-          value={confirmPassword}
-          onChange={(e) => setConfirmPassword(e.target.value)}
-          icon={Lock}
-          required
-        />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                Password
+              </label>
+              <div className="relative">
+                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 dark:text-slate-500" />
+                <input
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="pl-10 pr-4 py-2.5 w-full bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-xl text-xs md:text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 smooth-transition"
+                />
+              </div>
+            </div>
 
-        <Button
-          type="submit"
-          variant="primary"
-          className="w-full"
-          loading={loading}
-          icon={UserPlus}
-        >
-          Sign Up
-        </Button>
-      </form>
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                Confirm Password
+              </label>
+              <div className="relative">
+                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 dark:text-slate-500" />
+                <input
+                  type="password"
+                  required
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="pl-10 pr-4 py-2.5 w-full bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-xl text-xs md:text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 smooth-transition"
+                />
+              </div>
+            </div>
+          </div>
 
-      <div className="text-center text-xs text-slate-500 mt-4">
-        Already have an account?{' '}
-        <Link to="/login" className="font-bold text-primary-600 hover:text-primary-800 hover:underline">
-          Sign in here
-        </Link>
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-600 dark:hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl shadow-md font-bold text-xs uppercase tracking-wider transition duration-150 flex items-center justify-center gap-2 mt-4 cursor-pointer"
+          >
+            {loading ? (
+              <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+            ) : (
+              <>
+                <UserPlus className="h-4 w-4" />
+                Register Account
+              </>
+            )}
+          </button>
+        </form>
+
+        <div className="text-center text-xs text-slate-600 dark:text-slate-400 pt-3 border-t border-slate-200 dark:border-slate-800">
+          Already have an account?{' '}
+          <Link to="/login" className="font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
+            Sign In Here
+          </Link>
+        </div>
       </div>
     </div>
   );

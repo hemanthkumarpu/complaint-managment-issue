@@ -15,8 +15,8 @@ export const AssignmentModal = ({ isOpen, onClose, onAssign, complaintId }) => {
         setError('');
         try {
           const data = await api.users.getStaff();
-          setStaffList(data);
-          if (data.length > 0) {
+          setStaffList(data || []);
+          if (data && data.length > 0) {
             setSelectedStaffId(data[0].id);
           }
         } catch (err) {
@@ -38,58 +38,58 @@ export const AssignmentModal = ({ isOpen, onClose, onAssign, complaintId }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 font-sans">
       {/* Overlay backdrop */}
       <div
-        className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm"
+        className="absolute inset-0 bg-slate-900/40 dark:bg-slate-950/80 backdrop-blur-xs"
         onClick={onClose}
       />
       
       {/* Modal Content */}
-      <div className="relative glass-panel border border-slate-800 rounded-xl max-w-md w-full p-6 shadow-2xl z-10 page-fade-in">
+      <div className="relative bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl z-10 page-fade-in space-y-4">
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 p-1 rounded-md text-slate-400 hover:text-slate-200 hover:bg-white/5 smooth-transition"
+          className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 smooth-transition cursor-pointer"
         >
           <X className="h-4 w-4" />
         </button>
 
-        <div className="flex items-center gap-3 mb-5">
-          <div className="p-2.5 rounded-lg bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 rounded-2xl bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-500/20">
             <UserCheck className="h-5 w-5" />
           </div>
-          <h3 className="text-lg font-bold tracking-wide text-slate-100">
+          <h3 className="text-base font-bold tracking-tight text-slate-900 dark:text-slate-100">
             Assign Complaint {complaintId}
           </h3>
         </div>
 
         {error && (
-          <div className="mb-4 p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-xs text-red-400">
+          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-xs text-rose-700 dark:text-rose-400 font-medium">
             {error}
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
-              Select Staff Member
+          <div className="space-y-1.5">
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+              Select Staff Officer
             </label>
             {loading ? (
-              <div className="py-2.5 text-center text-sm text-slate-500">
+              <div className="py-3 text-center text-xs text-slate-500 dark:text-slate-400">
                 Loading staff list...
               </div>
             ) : staffList.length === 0 ? (
-              <div className="py-2.5 text-center text-sm text-slate-400 bg-slate-900/50 rounded-lg border border-slate-800">
+              <div className="py-3 text-center text-xs text-slate-500 bg-slate-50 dark:bg-slate-900/50 rounded-xl border border-slate-200 dark:border-slate-800">
                 No active staff members available.
               </div>
             ) : (
               <select
                 value={selectedStaffId}
                 onChange={(e) => setSelectedStaffId(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 smooth-transition"
+                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-slate-200 focus:outline-none focus:border-indigo-500 smooth-transition cursor-pointer"
               >
                 {staffList.map((staff) => (
-                  <option key={staff.id} value={staff.id} className="bg-slate-950">
+                  <option key={staff.id} value={staff.id}>
                     {staff.name} ({staff.department || 'Staff'})
                   </option>
                 ))}
@@ -97,18 +97,18 @@ export const AssignmentModal = ({ isOpen, onClose, onAssign, complaintId }) => {
             )}
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-850">
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm text-slate-400 hover:text-slate-200 border border-slate-800 rounded-lg hover:bg-white/5 smooth-transition"
+              className="px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 border border-slate-200 dark:border-slate-800 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 smooth-transition cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading || staffList.length === 0}
-              className="px-4 py-2 text-sm text-slate-100 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg shadow-lg font-medium smooth-transition"
+              className="px-5 py-2 text-xs font-bold uppercase tracking-wider text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl shadow-md smooth-transition cursor-pointer"
             >
               Assign Staff
             </button>

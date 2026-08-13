@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { Navigate, useLocation } from 'react-router-dom';
 import { api } from '../services/api';
 
 const AuthContext = createContext(null);
@@ -8,7 +9,8 @@ const normalizeUser = (value) => {
 
   return {
     ...value,
-    role: value.role ? String(value.role).toUpperCase() : value.role,
+    id: value.id || value._id,
+    role: value.role ? String(value.role).toUpperCase() : 'USER',
   };
 };
 
@@ -19,13 +21,18 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     // Check if user is already logged in
-    const storedUser = localStorage.getItem('cm_user');
-    const storedToken = localStorage.getItem('cm_token');
-    
+    const storedUser = localStorage.getItem('cm_user') || localStorage.getItem('user');
+    const storedToken = localStorage.getItem('cm_token') || localStorage.getItem('token');
+
     if (storedUser && storedToken) {
-      const parsedUser = normalizeUser(JSON.parse(storedUser));
-      setUser(parsedUser);
-      localStorage.setItem('cm_user', JSON.stringify(parsedUser));
+      try {
+        const parsedUser = normalizeUser(JSON.parse(storedUser));
+        setUser(parsedUser);
+        localStorage.setItem('cm_user', JSON.stringify(parsedUser));
+        localStorage.setItem('cm_token', storedToken);
+      } catch (err) {
+        console.error('Failed to parse stored user:', err);
+      }
     }
     setLoading(false);
   }, []);
@@ -39,9 +46,31 @@ export const AuthProvider = ({ children }) => {
       setUser(normalizedUser);
       localStorage.setItem('cm_token', data.token);
       localStorage.setItem('cm_user', JSON.stringify(normalizedUser));
+      localStorage.setItem('token', data.token);
+      localStorage.setItem('user', JSON.stringify(normalizedUser));
       return normalizedUser;
     } catch (err) {
       setError(err.message || 'Login failed');
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const register = async (name, email, password, role = 'USER') => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await api.auth.register({ name, email, password, role });
+      const normalizedUser = normalizeUser(data.user);
+      setUser(normalizedUser);
+      localStorage.setItem('cm_token', data.token);
+      localStorage.setItem('cm_user', JSON.stringify(normalizedUser));
+      localStorage.setItem('token', data.token);
+      localStorage.setItem('user', JSON.stringify(normalizedUser));
+      return normalizedUser;
+    } catch (err) {
+      setError(err.message || 'Registration failed');
       throw err;
     } finally {
       setLoading(false);
@@ -52,6 +81,8 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
     localStorage.removeItem('cm_token');
     localStorage.removeItem('cm_user');
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
   };
 
   const value = {
@@ -61,6 +92,7 @@ export const AuthProvider = ({ children }) => {
     loading,
     error,
     login,
+    register,
     logout,
   };
 
@@ -75,16 +107,13 @@ export const useAuth = () => {
   return context;
 };
 
-// Route Guard Component
-import { Navigate, useLocation } from 'react-router-dom';
-
 export const ProtectedRoute = ({ children, allowedRoles }) => {
   const { user, loading } = useAuth();
   const location = useLocation();
 
   if (loading) {
     return (
-      <div className="flex h-screen items-center justify-center bg-slate-950 text-slate-100">
+      <div className="flex h-screen items-center justify-center bg-slate-950 text-slate-100 font-sans">
         <div className="flex flex-col items-center gap-4">
           <div className="h-10 w-10 animate-spin rounded-full border-4 border-indigo-500 border-t-transparent"></div>
           <p className="text-sm font-medium tracking-wide text-slate-400">Verifying session...</p>
@@ -94,14 +123,18 @@ export const ProtectedRoute = ({ children, allowedRoles }) => {
   }
 
   if (!user) {
-    // Redirect to login page and save the current location they tried to access
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  if (allowedRoles && !allowedRoles.includes(user.role)) {
-    // Redirect to unauthorized page
-    return <Navigate to="/unauthorized" replace />;
+  if (allowedRoles && allowedRoles.length > 0) {
+    const userRole = String(user?.role || '').toUpperCase();
+    const upperAllowedRoles = allowedRoles.map((r) => String(r).toUpperCase());
+    if (!upperAllowedRoles.includes(userRole)) {
+      return <Navigate to="/unauthorized" replace />;
+    }
   }
 
   return children;
 };
+
+export default AuthContext;

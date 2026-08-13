@@ -4,37 +4,20 @@ import {
   saveComplaints as saveMockComplaints, 
   generateId as generateMockId 
 } from '../utils/mockDb';
+import { normalizeComplaint } from './normalizers';
 
 const getCurrentUser = () => {
   try {
-    const userStr = localStorage.getItem('cm_user');
+    const userStr = localStorage.getItem('cm_user') || localStorage.getItem('user');
     return userStr ? JSON.parse(userStr) : null;
   } catch (e) {
     return null;
   }
 };
 
-const normalizeComplaint = (complaint) => {
-  if (!complaint) return null;
-
-  return {
-    ...complaint,
-    id: complaint.complaintId || complaint.id || complaint._id,
-    createdBy: complaint.createdBy && typeof complaint.createdBy === 'object'
-      ? complaint.createdBy
-      : { name: complaint.createdByName || 'Unknown User', email: complaint.createdByEmail || '' },
-    assignedStaff: complaint.assignedTo && typeof complaint.assignedTo === 'object'
-      ? complaint.assignedTo
-      : null,
-    assignedTo: complaint.assignedTo && typeof complaint.assignedTo === 'object'
-      ? complaint.assignedTo
-      : null,
-  };
-};
-
-export const getComplaints = async () => {
+export const getComplaints = async (params = {}) => {
   if (useMock) {
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    await new Promise((resolve) => setTimeout(resolve, 500));
     const complaints = getMockComplaints();
     const currentUser = getCurrentUser();
 
@@ -43,47 +26,30 @@ export const getComplaints = async () => {
     }
 
     if (currentUser.role === 'STAFF') {
-      return complaints;
+      return complaints.map(normalizeComplaint);
     } else {
-      return complaints.filter(c => c.userId.toLowerCase() === currentUser.email.toLowerCase());
+      return complaints.filter(c => c.userId?.toLowerCase() === currentUser.email?.toLowerCase()).map(normalizeComplaint);
     }
   }
 
-  const currentUser = getCurrentUser();
-  if (!currentUser) {
-    throw new Error('Unauthorized access');
-  }
-
-  const role = String(currentUser.role || '').toUpperCase();
-  let response;
-
-  if (role === 'ADMIN') {
-    response = await api.complaints.getAll({});
-    return (response.complaints || []).map(normalizeComplaint);
-  }
-
-  if (role === 'STAFF') {
-    response = await api.complaints.getAll({});
-    return (response.complaints || []).map(normalizeComplaint);
-  }
-
-  response = await api.complaints.getAll({});
-  return (response.complaints || []).map(normalizeComplaint);
+  const response = await api.complaints.getAll(params);
+  const list = Array.isArray(response) ? response : Array.isArray(response?.complaints) ? response.complaints : [];
+  return list.map(normalizeComplaint);
 };
 
 export const getComplaintById = async (id) => {
   if (useMock) {
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await new Promise((resolve) => setTimeout(resolve, 400));
     const complaints = getMockComplaints();
     const complaint = complaints.find(c => c.id === id);
     if (!complaint) {
       throw new Error('Complaint not found');
     }
-    return complaint;
+    return normalizeComplaint(complaint);
   }
 
-  const response = await api.complaints.getById(id);
-  return normalizeComplaint(response.complaint || response);
+  const complaint = await api.complaints.getById(id);
+  return normalizeComplaint(complaint);
 };
 
 export const createComplaint = async (complaintData) => {
@@ -95,7 +61,7 @@ export const createComplaint = async (complaintData) => {
   }
 
   if (useMock) {
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await new Promise((resolve) => setTimeout(resolve, 800));
 
     const complaints = getMockComplaints();
     const mockAttachments = Array.from(attachments || []).map(file => ({
@@ -132,24 +98,24 @@ export const createComplaint = async (complaintData) => {
 
     complaints.unshift(newComplaint);
     saveMockComplaints(complaints);
-    return newComplaint;
+    return normalizeComplaint(newComplaint);
   }
 
   const formData = new FormData();
   formData.append('title', title);
   formData.append('description', description);
   formData.append('category', category);
-  formData.append('location', location);
-  formData.append('priority', priority);
+  formData.append('location', location || 'Not Specified');
+  formData.append('priority', priority || 'MEDIUM');
 
-  if (attachments) {
+  if (attachments && attachments.length > 0) {
     for (let i = 0; i < attachments.length; i++) {
       formData.append('attachments', attachments[i]);
     }
   }
 
-  const response = await api.complaints.create(formData);
-  return normalizeComplaint(response.complaint || response);
+  const res = await api.complaints.create(formData);
+  return normalizeComplaint(res);
 };
 
 export const addComment = async (complaintId, text) => {
@@ -174,8 +140,6 @@ export const addComment = async (complaintId, text) => {
     };
 
     complaints[index].comments.push(newComment);
-    
-    // Add activity log
     complaints[index].logs.push({
       id: `log-${Date.now()}-c`,
       date: new Date().toISOString(),
@@ -184,22 +148,20 @@ export const addComment = async (complaintId, text) => {
     });
 
     saveMockComplaints(complaints);
-    return complaints[index];
+    return normalizeComplaint(complaints[index]);
   } else {
-    const response = await api.post(`/complaints/${complaintId}/comments`, { text });
-    return response.data;
+    const updated = await api.complaints.addComment(complaintId, text, currentUser);
+    return normalizeComplaint(updated);
   }
 };
 
-// Staff Action: Self assign
-export const assignComplaint = async (complaintId) => {
+// Staff Action: Assign
+export const assignComplaint = async (complaintId, staffId) => {
   const currentUser = getCurrentUser();
-  if (!currentUser || currentUser.role !== 'staff') {
-    throw new Error('Only staff can assign complaints.');
-  }
+  if (!currentUser) throw new Error('Unauthorized');
 
   if (useMock) {
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await new Promise((resolve) => setTimeout(resolve, 400));
     const complaints = getMockComplaints();
     const index = complaints.findIndex(c => c.id === complaintId);
 
@@ -219,10 +181,10 @@ export const assignComplaint = async (complaintId) => {
     });
 
     saveMockComplaints(complaints);
-    return complaints[index];
+    return normalizeComplaint(complaints[index]);
   } else {
-    const response = await api.put(`/complaints/${complaintId}/assign`);
-    return response.data;
+    const updated = await api.complaints.assign(complaintId, staffId || currentUser.id, currentUser);
+    return normalizeComplaint(updated);
   }
 };
 
@@ -232,7 +194,7 @@ export const startProgress = async (complaintId) => {
   if (!currentUser) throw new Error('Unauthorized');
 
   if (useMock) {
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await new Promise((resolve) => setTimeout(resolve, 400));
     const complaints = getMockComplaints();
     const index = complaints.findIndex(c => c.id === complaintId);
 
@@ -247,22 +209,20 @@ export const startProgress = async (complaintId) => {
     });
 
     saveMockComplaints(complaints);
-    return complaints[index];
+    return normalizeComplaint(complaints[index]);
   } else {
-    const response = await api.put(`/complaints/${complaintId}/progress`);
-    return response.data;
+    const updated = await api.complaints.startProgress(complaintId);
+    return normalizeComplaint(updated);
   }
 };
 
 // Staff Action: Resolve Complaint
-export const resolveComplaint = async (complaintId, resolutionNote) => {
+export const resolveComplaint = async (complaintId, resolutionNote, proofUrl) => {
   const currentUser = getCurrentUser();
-  if (!currentUser || currentUser.role !== 'staff') {
-    throw new Error('Only staff can resolve complaints.');
-  }
+  if (!currentUser) throw new Error('Unauthorized');
 
   if (useMock) {
-    await new Promise((resolve) => setTimeout(resolve, 800));
+    await new Promise((resolve) => setTimeout(resolve, 500));
     const complaints = getMockComplaints();
     const index = complaints.findIndex(c => c.id === complaintId);
 
@@ -279,10 +239,11 @@ export const resolveComplaint = async (complaintId, resolutionNote) => {
     });
 
     saveMockComplaints(complaints);
-    return complaints[index];
+    return normalizeComplaint(complaints[index]);
   } else {
-    const response = await api.put(`/complaints/${complaintId}/resolve`, { resolutionNote });
-    return response.data;
+    await api.complaints.resolve(complaintId, resolutionNote, proofUrl, currentUser);
+    const updated = await api.complaints.getById(complaintId);
+    return normalizeComplaint(updated);
   }
 };
 
@@ -292,7 +253,7 @@ export const acceptResolution = async (complaintId) => {
   if (!currentUser) throw new Error('Unauthorized');
 
   if (useMock) {
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    await new Promise((resolve) => setTimeout(resolve, 400));
     const complaints = getMockComplaints();
     const index = complaints.findIndex(c => c.id === complaintId);
 
@@ -307,10 +268,11 @@ export const acceptResolution = async (complaintId) => {
     });
 
     saveMockComplaints(complaints);
-    return complaints[index];
+    return normalizeComplaint(complaints[index]);
   } else {
-    const response = await api.put(`/complaints/${complaintId}/accept`);
-    return response.data;
+    await api.complaints.accept(complaintId);
+    const updated = await api.complaints.getById(complaintId);
+    return normalizeComplaint(updated);
   }
 };
 
@@ -320,7 +282,7 @@ export const rejectResolution = async (complaintId, rejectReason) => {
   if (!currentUser) throw new Error('Unauthorized');
 
   if (useMock) {
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    await new Promise((resolve) => setTimeout(resolve, 400));
     const complaints = getMockComplaints();
     const index = complaints.findIndex(c => c.id === complaintId);
 
@@ -334,7 +296,6 @@ export const rejectResolution = async (complaintId, rejectReason) => {
       actor: currentUser.name
     });
 
-    // Also add a system/automatic comment with the rejection reason
     complaints[index].comments.push({
       id: `comment-${Date.now()}`,
       date: new Date().toISOString(),
@@ -344,9 +305,10 @@ export const rejectResolution = async (complaintId, rejectReason) => {
     });
 
     saveMockComplaints(complaints);
-    return complaints[index];
+    return normalizeComplaint(complaints[index]);
   } else {
-    const response = await api.put(`/complaints/${complaintId}/reject`, { reason: rejectReason });
-    return response.data;
+    await api.complaints.reject(complaintId, rejectReason);
+    const updated = await api.complaints.getById(complaintId);
+    return normalizeComplaint(updated);
   }
 };

@@ -5,6 +5,7 @@ import {
   normalizeCategory,
   normalizeComplaint,
   normalizeComment,
+  normalizeNotification,
   normalizeUserRecord,
 } from './normalizers';
 
@@ -23,7 +24,7 @@ const axiosInstance = axios.create({
 // Interceptor to automatically add JWT Token from localStorage
 axiosInstance.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('cm_token');
+    const token = localStorage.getItem('cm_token') || localStorage.getItem('token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -47,10 +48,17 @@ const fetchComplaintDetails = async (id) => {
 
 export const api = {
   auth: {
+    register: async ({ name, email, password, role, phone, department }) => {
+      if (USE_MOCK) {
+        await new Promise(resolve => setTimeout(resolve, 600));
+        return mockAPI.register ? mockAPI.register({ name, email, password, role }) : { user: { name, email, role }, token: 'mock-token' };
+      }
+      const res = await axiosInstance.post('/auth/register', { name, email, password, role, phone, department });
+      return res.data;
+    },
     login: async (email, password) => {
       if (USE_MOCK) {
-        // Add fake delay to simulate network call
-        await new Promise(resolve => setTimeout(resolve, 800));
+        await new Promise(resolve => setTimeout(resolve, 600));
         return mockAPI.login(email, password);
       }
       const res = await axiosInstance.post('/auth/login', { email, password });
@@ -58,7 +66,7 @@ export const api = {
     },
     getCurrentUser: async () => {
       if (USE_MOCK) {
-        const user = JSON.parse(localStorage.getItem('cm_user'));
+        const user = JSON.parse(localStorage.getItem('cm_user') || localStorage.getItem('user'));
         if (!user) throw new Error('Not authenticated');
         return user;
       }
@@ -154,7 +162,7 @@ export const api = {
         return mockAPI.getComplaints(params);
       }
 
-      const user = JSON.parse(localStorage.getItem('cm_user') || 'null');
+      const user = JSON.parse(localStorage.getItem('cm_user') || localStorage.getItem('user') || 'null');
       const role = String(user?.role || '').toUpperCase();
 
       let res;
@@ -203,13 +211,34 @@ export const api = {
       await axiosInstance.put(`/complaints/${complaintId}/status`, { status, notes });
       return fetchComplaintDetails(complaintId);
     },
+    startProgress: async (complaintId) => {
+      if (USE_MOCK) {
+        return mockAPI.updateComplaintStatus(complaintId, 'IN_PROGRESS', null, 'Started Progress');
+      }
+      await axiosInstance.put(`/complaints/${complaintId}/progress`, { status: 'IN_PROGRESS' });
+      return fetchComplaintDetails(complaintId);
+    },
     resolve: async (complaintId, resolutionNote, proofUrl, actor) => {
       if (USE_MOCK) {
         await new Promise(resolve => setTimeout(resolve, 550));
         return mockAPI.resolveComplaint(complaintId, resolutionNote, proofUrl, actor);
       }
       const res = await axiosInstance.put(`/complaints/${complaintId}/resolve`, { resolutionNote, proofUrl });
-      return res.data;
+      return normalizeComplaint(res.data.complaint || res.data);
+    },
+    accept: async (complaintId) => {
+      if (USE_MOCK) {
+        return mockAPI.updateComplaintStatus(complaintId, 'CLOSED', null, 'Accepted resolution');
+      }
+      const res = await axiosInstance.put(`/complaints/${complaintId}/accept`);
+      return normalizeComplaint(res.data.complaint || res.data);
+    },
+    reject: async (complaintId, reason) => {
+      if (USE_MOCK) {
+        return mockAPI.updateComplaintStatus(complaintId, 'REOPENED', null, reason);
+      }
+      const res = await axiosInstance.put(`/complaints/${complaintId}/reject`, { reason });
+      return normalizeComplaint(res.data.complaint || res.data);
     },
     addComment: async (complaintId, commentText, actor) => {
       if (USE_MOCK) {
@@ -240,16 +269,25 @@ export const api = {
   notifications: {
     getAll: async (user) => {
       if (USE_MOCK) {
-        return mockAPI.getNotifications(user);
+        const list = mockAPI.getNotifications(user);
+        return (list || []).map(normalizeNotification);
       }
       const res = await axiosInstance.get('/notifications');
-      return res.data.notifications || res.data || [];
+      const list = res.data.notifications || res.data || [];
+      return list.map(normalizeNotification).filter(Boolean);
     },
     markRead: async (id) => {
       if (USE_MOCK) {
         return mockAPI.markNotificationRead(id);
       }
       const res = await axiosInstance.put(`/notifications/${id}/read`);
+      return res.data;
+    },
+    markAllRead: async () => {
+      if (USE_MOCK) {
+        return { message: 'All marked read' };
+      }
+      const res = await axiosInstance.put('/notifications/mark-all/read');
       return res.data;
     }
   }

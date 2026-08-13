@@ -20,7 +20,13 @@ import {
   Upload,
   Sparkles,
   Paperclip,
-  Check
+  Check,
+  MapPin,
+  Mail,
+  Play,
+  RotateCcw,
+  ExternalLink,
+  FileText,
 } from 'lucide-react';
 
 export const StaffComplaintDetails = () => {
@@ -41,6 +47,7 @@ export const StaffComplaintDetails = () => {
   const [proofUrl, setProofUrl] = useState('');
   const [mockUploading, setMockUploading] = useState(false);
   const [showResolutionForm, setShowResolutionForm] = useState(false);
+  const [resolving, setResolving] = useState(false);
   
   // Confirmation Modal
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
@@ -79,14 +86,17 @@ export const StaffComplaintDetails = () => {
     e.preventDefault();
     if (!resolutionNote.trim()) return;
 
+    setResolving(true);
     try {
-      const updated = await api.complaints.resolve(id, resolutionNote, proofUrl, currentUser);
+      const updated = await api.complaints.resolve(id, resolutionNote.trim(), proofUrl, currentUser);
       setComplaint(updated);
       setShowResolutionForm(false);
       setResolutionNote('');
       setProofUrl('');
     } catch (err) {
       alert(err.message || 'Failed to resolve complaint');
+    } finally {
+      setResolving(false);
     }
   };
 
@@ -99,50 +109,51 @@ export const StaffComplaintDetails = () => {
       setComplaint(updated);
       setNewComment('');
     } catch (err) {
-      alert(err.message || 'Failed to submit comment');
+      alert(err.message || 'Failed to post comment');
     } finally {
       setSubmittingComment(false);
     }
   };
 
-  // Simulates uploading a resolution file/image
-  const simulateUpload = () => {
-    setMockUploading(true);
-    setTimeout(() => {
-      // Pick a random repair proof image from unsplash
-      const images = [
-        'https://images.unsplash.com/photo-1581092160607-ee22621dd758?q=80&w=400', // router fix
-        'https://images.unsplash.com/photo-1504328345606-18bbc8c9d7d1?q=80&w=400', // toolbox
-        'https://images.unsplash.com/photo-1621905252507-b354bc25edac?q=80&w=400'  // wiring check
-      ];
-      const randomImg = images[Math.floor(Math.random() * images.length)];
-      setProofUrl(randomImg);
-      setMockUploading(false);
-    }, 1200);
-  };
-
   const triggerAccept = () => {
     setConfirmAction({
-      type: 'ACCEPT',
-      title: 'Accept Assignment?',
-      message: 'Accept this task and transition it to "IN PROGRESS" status to signal that work has officially started.'
+      type: 'IN_PROGRESS',
+      title: 'Accept & Start Working on Ticket?',
+      message: 'This complaint will move from ASSIGNED to IN_PROGRESS status. The citizen will see that work has started.'
+    });
+    setIsConfirmOpen(true);
+  };
+
+  const triggerStartReopened = () => {
+    setConfirmAction({
+      type: 'IN_PROGRESS',
+      title: 'Restart Work on Reopened Complaint?',
+      message: 'This will move the complaint back into IN_PROGRESS for further investigation and fixes.'
     });
     setIsConfirmOpen(true);
   };
 
   const executeConfirmAction = async () => {
-    if (confirmAction.type === 'ACCEPT') {
-      await handleStatusChange('IN_PROGRESS', 'Staff accepted and started work.');
+    if (confirmAction.type === 'IN_PROGRESS') {
+      await handleStatusChange('IN_PROGRESS', 'Work started by field staff');
     }
+  };
+
+  const simulateUpload = () => {
+    setMockUploading(true);
+    setTimeout(() => {
+      setProofUrl('https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&q=80&w=600');
+      setMockUploading(false);
+    }, 1000);
   };
 
   if (loading) {
     return (
-      <div className="flex-1 p-6 space-y-6">
-        <div className="h-6 w-32 bg-slate-900 rounded animate-pulse" />
+      <div className="flex-1 p-6 space-y-6 font-sans">
+        <div className="h-6 w-32 bg-slate-200 dark:bg-slate-800 rounded animate-pulse" />
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 h-[500px] bg-slate-900/50 border border-slate-800 rounded-xl animate-pulse" />
-          <div className="h-[400px] bg-slate-900/50 border border-slate-800 rounded-xl animate-pulse" />
+          <div className="lg:col-span-2 h-[500px] bg-slate-100 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-2xl animate-pulse" />
+          <div className="h-[400px] bg-slate-100 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-2xl animate-pulse" />
         </div>
       </div>
     );
@@ -150,14 +161,14 @@ export const StaffComplaintDetails = () => {
 
   if (error || !complaint) {
     return (
-      <div className="flex-1 p-6 flex flex-col items-center justify-center gap-4">
-        <div className="p-3.5 rounded-full bg-red-500/10 text-red-400 border border-red-500/20">
+      <div className="flex-1 p-6 flex flex-col items-center justify-center min-h-[50vh] gap-4 font-sans">
+        <div className="p-3.5 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
           <AlertTriangle className="h-8 w-8" />
         </div>
-        <p className="text-slate-350 font-medium">{error || 'Complaint not found'}</p>
+        <p className="text-slate-600 dark:text-slate-300 font-medium">{error || 'Complaint not found'}</p>
         <button
           onClick={() => navigate('/staff/complaints')}
-          className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-slate-100 rounded-lg text-sm font-semibold smooth-transition"
+          className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold uppercase tracking-wider smooth-transition shadow-md cursor-pointer"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to List
@@ -167,102 +178,160 @@ export const StaffComplaintDetails = () => {
   }
 
   const steps = ['ASSIGNED', 'IN_PROGRESS', 'RESOLVED'];
-  const currentStepIndex = steps.indexOf(complaint.status);
+  const isReopened = complaint.status === 'REOPENED';
+  const isClosed = complaint.status === 'CLOSED';
+  const comments = complaint.comments || [];
+  const activityLog = complaint.activityLog || complaint.logs || [];
+  const attachments = complaint.attachments || [];
 
   return (
-    <div className="flex-1 p-6 space-y-6 page-fade-in">
-      {/* Back navigation & Badges */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-850 pb-4">
+    <div className="flex-1 space-y-6 page-fade-in font-sans pb-12">
+      {/* Back Navigation Bar & Quick Badges */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
         <button
           onClick={() => navigate('/staff/complaints')}
-          className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs text-slate-400 hover:text-slate-200 border border-slate-800 hover:bg-white/5 smooth-transition w-fit"
+          className="flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-900 smooth-transition w-fit cursor-pointer"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to Task List
+          Back to Assigned Tasks
         </button>
-        <div className="flex items-center gap-3">
-          <span className="text-sm font-semibold font-mono text-indigo-400">{complaint.id}</span>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-xs font-bold font-mono text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-slate-900 px-2.5 py-1 rounded-md border border-indigo-200 dark:border-slate-800">
+            {complaint.id}
+          </span>
           <StatusBadge status={complaint.status} />
           <PriorityBadge priority={complaint.priority} />
         </div>
       </div>
 
-      {/* Stepper tracker */}
-      <div className="glass-panel p-6 rounded-xl border border-slate-800/40 shadow-md">
+      {/* Visual Workflow Pipeline Tracker */}
+      <div className="bg-white dark:bg-[#111827] p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
         <div className="flex flex-col md:flex-row justify-between items-center gap-4">
-          <span className="text-xs uppercase font-bold tracking-wider text-slate-400">
-            Work Status Pipeline
+          <span className="text-xs uppercase font-bold tracking-wider text-slate-500 dark:text-slate-400">
+            Task Resolution Pipeline
           </span>
-          <div className="flex items-center w-full md:w-auto max-w-md flex-1 px-4">
-            {steps.map((step, idx) => {
-              const isActive = steps.indexOf(complaint.status) >= idx || complaint.status === 'CLOSED';
-              const isCurrent = complaint.status === step;
-              return (
-                <React.Fragment key={step}>
-                  <div className="flex flex-col items-center relative z-10">
-                    <div
-                      className={`h-7 w-7 rounded-full flex items-center justify-center text-xs font-bold border smooth-transition ${
-                        isCurrent
-                          ? 'bg-indigo-600 border-indigo-400 text-indigo-100 ring-4 ring-indigo-500/25 scale-110'
-                          : isActive
-                          ? 'bg-emerald-950 border-emerald-500 text-emerald-400'
-                          : 'bg-slate-900 border-slate-800 text-slate-500'
-                      }`}
-                    >
-                      {idx + 1}
+
+          {isReopened ? (
+            <div className="flex items-center gap-2.5 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/25 px-4 py-2 rounded-xl text-xs text-rose-700 dark:text-rose-400 font-bold">
+              <RotateCcw className="h-4 w-4 animate-spin" />
+              <span>Ticket Reopened by Submitter — Investigation in progress</span>
+            </div>
+          ) : (
+            <div className="flex items-center w-full md:w-auto max-w-md flex-1 px-4">
+              {steps.map((step, idx) => {
+                const isActive = steps.indexOf(complaint.status) >= idx || isClosed;
+                const isCurrent = complaint.status === step;
+                return (
+                  <React.Fragment key={step}>
+                    <div className="flex flex-col items-center relative z-10">
+                      <div
+                        className={`h-8 w-8 rounded-full flex items-center justify-center text-xs font-bold border smooth-transition ${
+                          isCurrent
+                            ? 'bg-indigo-600 border-indigo-500 text-white ring-4 ring-indigo-500/20 scale-110 shadow-xs'
+                            : isActive
+                            ? 'bg-emerald-600 dark:bg-emerald-700 border-emerald-500 text-white'
+                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-400 dark:text-slate-500'
+                        }`}
+                      >
+                        {idx + 1}
+                      </div>
+                      <span
+                        className={`text-[9px] uppercase font-bold tracking-wider mt-2 absolute top-8 whitespace-nowrap ${
+                          isCurrent ? 'text-indigo-600 dark:text-indigo-400 font-extrabold' : isActive ? 'text-slate-700 dark:text-slate-300' : 'text-slate-400 dark:text-slate-500'
+                        }`}
+                      >
+                        {step.replace('_', ' ')}
+                      </span>
                     </div>
-                    <span
-                      className={`text-[9px] uppercase font-bold tracking-wider mt-2 absolute top-7 whitespace-nowrap ${
-                        isCurrent ? 'text-indigo-400' : isActive ? 'text-slate-300' : 'text-slate-500'
-                      }`}
-                    >
-                      {step.replace('_', ' ')}
-                    </span>
-                  </div>
-                  {idx < steps.length - 1 && (
-                    <div
-                      className={`flex-1 h-0.5 smooth-transition ${
-                        steps.indexOf(complaint.status) > idx || complaint.status === 'CLOSED'
-                          ? 'bg-emerald-600'
-                          : 'bg-slate-850'
-                      }`}
-                    />
-                  )}
-                </React.Fragment>
-              );
-            })}
-          </div>
+                    {idx < steps.length - 1 && (
+                      <div
+                        className={`flex-1 h-0.5 smooth-transition ${
+                          steps.indexOf(complaint.status) > idx || isClosed
+                            ? 'bg-emerald-500'
+                            : 'bg-slate-200 dark:bg-slate-800'
+                        }`}
+                      />
+                    )}
+                  </React.Fragment>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Main Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-4">
-        {/* Left Side: Detail & Comment */}
+      {/* Main Resolution Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-2">
+        {/* Left Column: Complaint Details, Attachments, Resolution Notes, and Comments */}
         <div className="lg:col-span-2 space-y-6">
-          <div className="glass-panel p-6 rounded-xl border border-slate-800/40 shadow-xl space-y-4">
-            <h2 className="text-xl font-extrabold text-slate-100 tracking-wide">
-              {complaint.title}
-            </h2>
-            <p className="text-sm text-slate-350 leading-relaxed bg-slate-950/40 border border-slate-900/60 p-4 rounded-lg">
-              {complaint.description}
-            </p>
+          
+          {/* Incident Description Card */}
+          <div className="bg-white dark:bg-[#111827] p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-5">
+            <div className="flex items-start justify-between gap-4">
+              <h2 className="text-xl font-black text-slate-900 dark:text-slate-100 tracking-tight">
+                {complaint.title}
+              </h2>
+            </div>
+            
+            <div className="space-y-1.5">
+              <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block">
+                Submitter's Issue Description
+              </span>
+              <p className="text-xs md:text-sm text-slate-700 dark:text-slate-300 leading-relaxed bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 p-4 rounded-xl whitespace-pre-line">
+                {complaint.description}
+              </p>
+            </div>
 
-            {/* Resolved Detail (if active) */}
-            {complaint.resolutionDetails && (
-              <div className="p-5 bg-emerald-500/5 border border-emerald-500/20 rounded-xl space-y-3">
-                <div className="flex items-center gap-2 text-emerald-400">
-                  <CheckCircle2 className="h-5 w-5" />
-                  <span className="text-sm font-bold tracking-wide">Completed Action Note</span>
+            {/* User Attachments (if any) */}
+            {attachments.length > 0 && (
+              <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block flex items-center gap-1.5">
+                  <Paperclip className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+                  Submitted Evidence Attachments ({attachments.length})
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {attachments.map((att, idx) => (
+                    <div key={idx} className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-xl">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <FileText className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">{att.name}</p>
+                          <p className="text-[10px] text-slate-400 dark:text-slate-500 font-semibold">{att.size}</p>
+                        </div>
+                      </div>
+                      {att.url && att.url !== '#' && (
+                        <a
+                          href={att.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="p-1.5 text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg smooth-transition"
+                          title="Open Attachment"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      )}
+                    </div>
+                  ))}
                 </div>
-                <p className="text-xs text-slate-350 bg-slate-950/40 p-3 rounded border border-emerald-950/40 leading-relaxed">
-                  {complaint.resolutionDetails.note}
+              </div>
+            )}
+
+            {/* Existing Resolution Note (if active) */}
+            {(complaint.resolutionNote || complaint.resolutionDetails) && (
+              <div className="p-5 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 rounded-2xl space-y-3">
+                <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="h-5 w-5" />
+                  <span className="text-sm font-bold tracking-wide">Documented Resolution Details</span>
+                </div>
+                <p className="text-xs md:text-sm text-slate-700 dark:text-slate-300 bg-white/80 dark:bg-slate-950/80 p-4 rounded-xl border border-emerald-200 dark:border-emerald-500/20 leading-relaxed whitespace-pre-line">
+                  {complaint.resolutionNote || complaint.resolutionDetails?.note}
                 </p>
-                {complaint.resolutionDetails.proofUrl && (
+                {complaint.resolutionDetails?.proofUrl && (
                   <div className="space-y-1.5">
                     <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                      Uploaded Resolution Proof
+                      Work Proof Image
                     </span>
-                    <div className="max-w-md rounded-lg overflow-hidden border border-slate-800">
+                    <div className="max-w-md rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800">
                       <img
                         src={complaint.resolutionDetails.proofUrl}
                         alt="Resolution Proof"
@@ -274,53 +343,54 @@ export const StaffComplaintDetails = () => {
               </div>
             )}
             
-            {/* Resolution Submission Input Form */}
+            {/* Interactive Resolution Submission Form */}
             {showResolutionForm && (
-              <form onSubmit={handleResolveSubmit} className="p-5 bg-indigo-500/5 border border-indigo-500/20 rounded-xl space-y-4 page-fade-in">
-                <div className="flex items-center justify-between border-b border-indigo-500/15 pb-2">
-                  <div className="flex items-center gap-2 text-indigo-400">
+              <form onSubmit={handleResolveSubmit} className="p-6 bg-indigo-50/50 dark:bg-indigo-500/5 border border-indigo-200 dark:border-indigo-500/20 rounded-2xl space-y-4 page-fade-in">
+                <div className="flex items-center justify-between border-b border-indigo-200 dark:border-indigo-500/20 pb-3">
+                  <div className="flex items-center gap-2 text-indigo-700 dark:text-indigo-400">
                     <Sparkles className="h-5 w-5" />
-                    <span className="text-sm font-bold tracking-wide">Complete Resolution Document</span>
+                    <span className="text-sm font-bold tracking-wide">Submit Resolution Work</span>
                   </div>
                   <button
                     type="button"
                     onClick={() => setShowResolutionForm(false)}
-                    className="text-xs text-slate-400 hover:text-slate-200"
+                    className="text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
                   >
                     Cancel
                   </button>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                    Resolution Note (Describe your work)
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center justify-between">
+                    <span>Resolution Summary Note *</span>
+                    <span className="text-[10px] text-slate-400 dark:text-slate-500 font-normal lowercase">Visible to citizen submitter</span>
                   </label>
                   <textarea
                     required
                     value={resolutionNote}
                     onChange={(e) => setResolutionNote(e.target.value)}
-                    placeholder="Provide details on how the issue was fixed..."
-                    rows={3}
-                    className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 smooth-transition"
+                    placeholder="Describe how the problem was resolved (e.g. Replaced leaking drain pipe in ceiling, verified pressure test, cleaned work area)..."
+                    rows={4}
+                    className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 text-xs md:text-sm text-slate-900 dark:text-slate-200 focus:outline-none focus:border-indigo-500 placeholder-slate-400 dark:placeholder-slate-600 smooth-transition leading-relaxed"
                   />
                 </div>
 
-                {/* Resolution proof mockup */}
+                {/* Repair Proof Attachment Simulation */}
                 <div className="space-y-2">
-                  <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">
-                    Attach Work Proof (Optional)
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-400 uppercase tracking-wider block">
+                    Attach Repair Verification Photo (Optional)
                   </span>
                   
                   {proofUrl ? (
-                    <div className="relative max-w-xs rounded-lg overflow-hidden border border-slate-800 bg-slate-900 p-1 flex items-center justify-between">
+                    <div className="relative max-w-xs rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5 flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <img src={proofUrl} alt="Attached" className="h-10 w-10 object-cover rounded" />
-                        <span className="text-[10px] text-slate-400">proof_snapshot.jpg</span>
+                        <img src={proofUrl} alt="Attached" className="h-10 w-10 object-cover rounded-lg" />
+                        <span className="text-[10px] text-slate-700 dark:text-slate-300 font-medium">repair_snapshot.jpg</span>
                       </div>
                       <button
                         type="button"
                         onClick={() => setProofUrl('')}
-                        className="text-[10px] text-rose-400 font-bold uppercase mr-2 hover:underline"
+                        className="text-[10px] text-rose-600 dark:text-rose-400 font-bold uppercase mr-2 hover:underline cursor-pointer"
                       >
                         Remove
                       </button>
@@ -330,85 +400,94 @@ export const StaffComplaintDetails = () => {
                       type="button"
                       onClick={simulateUpload}
                       disabled={mockUploading}
-                      className="px-4 py-2 border border-dashed border-slate-800 hover:border-indigo-500/50 hover:bg-indigo-500/5 rounded-lg text-xs font-semibold text-slate-400 hover:text-indigo-400 flex items-center gap-2 smooth-transition"
+                      className="px-4 py-2 border border-dashed border-slate-300 dark:border-slate-800 hover:border-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-500/5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 flex items-center gap-2 smooth-transition cursor-pointer"
                     >
                       {mockUploading ? (
-                        <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-indigo-400 border-t-transparent" />
+                        <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-indigo-600 dark:border-indigo-400 border-t-transparent" />
                       ) : (
                         <Upload className="h-3.5 w-3.5" />
                       )}
-                      {mockUploading ? 'Simulating Upload...' : 'Simulate Camera Upload'}
+                      {mockUploading ? 'Uploading proof image...' : 'Attach Proof Photo (Camera / File)'}
                     </button>
                   )}
                 </div>
 
                 <button
                   type="submit"
-                  disabled={!resolutionNote.trim()}
-                  className="w-full py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed text-slate-100 rounded-lg text-xs font-bold uppercase smooth-transition flex items-center justify-center gap-2"
+                  disabled={resolving || !resolutionNote.trim()}
+                  className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold uppercase tracking-wider smooth-transition flex items-center justify-center gap-2 shadow-md cursor-pointer"
                 >
-                  <Check className="h-4 w-4" />
-                  Submit Resolution
+                  {resolving ? (
+                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                  ) : (
+                    <>
+                      <Check className="h-4 w-4" />
+                      Confirm & Mark as RESOLVED
+                    </>
+                  )}
                 </button>
               </form>
             )}
           </div>
 
-          {/* Comments Panel */}
-          <div className="glass-panel p-6 rounded-xl border border-slate-800/40 shadow-xl space-y-4">
-            <div className="flex items-center gap-2 border-b border-slate-850 pb-3">
-              <MessageSquare className="h-5 w-5 text-slate-400" />
-              <h3 className="text-base font-bold text-slate-100">Discussion & Progress Notes</h3>
+          {/* Discussion & Progress Notes Section */}
+          <div className="bg-white dark:bg-[#111827] p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
+            <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+              <MessageSquare className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Live Discussion & Progress Forum</h3>
             </div>
 
-            <div className="space-y-4 max-h-[300px] overflow-y-auto pr-2">
-              {complaint.comments.length === 0 ? (
-                <div className="py-8 text-center text-xs text-slate-500 italic">
-                  No comments posted yet. Add a progress note below to update Admin.
+            <div className="space-y-3.5 max-h-[350px] overflow-y-auto pr-2 text-xs">
+              {comments.length === 0 ? (
+                <div className="py-8 text-center text-xs text-slate-400 dark:text-slate-500 italic">
+                  No discussion messages on this ticket yet. Post an update or ask a question below.
                 </div>
               ) : (
-                complaint.comments.map((comm) => {
-                  const isStaff = comm.sender.role === 'STAFF';
-                  const isAdmin = comm.sender.role === 'ADMIN';
+                comments.map((comm) => {
+                  const roleStr = String(comm.sender?.role || '').toUpperCase();
+                  const isStaff = roleStr === 'STAFF';
+                  const isAdmin = roleStr === 'ADMIN';
                   
                   return (
                     <div
                       key={comm.id}
-                      className={`flex flex-col p-3 rounded-lg border max-w-[85%] space-y-1 ${
+                      className={`flex flex-col p-3.5 rounded-2xl border max-w-[85%] space-y-1 ${
                         isStaff
-                          ? 'ml-auto bg-emerald-500/5 border-emerald-500/25 text-right'
+                          ? 'ml-auto bg-indigo-50 dark:bg-indigo-600/15 border-indigo-200 dark:border-indigo-500/30 text-right rounded-tr-none'
                           : isAdmin
-                          ? 'mr-auto bg-indigo-500/5 border-indigo-500/25'
-                          : 'mr-auto bg-slate-900 border-slate-800'
+                          ? 'mr-auto bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/25 rounded-tl-none'
+                          : comm.text?.startsWith('[SYSTEM:') || comm.text?.startsWith('[REOPEN')
+                          ? 'mr-auto bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-400 font-bold rounded-tl-none'
+                          : 'mr-auto bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-tl-none'
                       }`}
                     >
-                      <div className="flex items-center gap-2 text-[10px] text-slate-500 font-bold justify-between">
-                        <span className={isStaff ? 'text-emerald-400' : isAdmin ? 'text-indigo-400' : 'text-slate-400'}>
-                          {comm.sender.name} ({comm.sender.role})
+                      <div className="flex items-center gap-2 text-[10px] font-bold justify-between">
+                        <span className={isStaff ? 'text-indigo-700 dark:text-indigo-400' : isAdmin ? 'text-amber-700 dark:text-amber-400' : 'text-slate-600 dark:text-slate-400'}>
+                          {comm.senderName || comm.sender?.name || 'User'} ({roleStr || 'CITIZEN'})
                         </span>
-                        <span>
-                          {new Date(comm.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        <span className="text-slate-400 dark:text-slate-500">
+                          {new Date(comm.date || comm.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-200 text-left leading-relaxed">{comm.text}</p>
+                      <p className="text-xs text-slate-800 dark:text-slate-200 text-left leading-relaxed">{comm.text || comm.message}</p>
                     </div>
                   );
                 })
               )}
             </div>
 
-            <form onSubmit={handleAddComment} className="flex gap-2 pt-2 border-t border-slate-850">
+            <form onSubmit={handleAddComment} className="flex gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
               <input
                 type="text"
                 value={newComment}
                 onChange={(e) => setNewComment(e.target.value)}
-                placeholder="Post an update or reply to administrator..."
-                className="flex-1 bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 smooth-transition"
+                placeholder="Post a technical update or reply to citizen..."
+                className="flex-1 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none focus:border-indigo-500 smooth-transition"
               />
               <button
                 type="submit"
                 disabled={submittingComment || !newComment.trim()}
-                className="p-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-slate-100 rounded-lg shadow-lg smooth-transition"
+                className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl shadow-md smooth-transition cursor-pointer"
               >
                 <Send className="h-4 w-4" />
               </button>
@@ -416,100 +495,148 @@ export const StaffComplaintDetails = () => {
           </div>
         </div>
 
-        {/* Right Side: Metadata & Workflow triggers */}
+        {/* Right Column: Workstation Control Box, Submitter Info, and Activity Trail */}
         <div className="space-y-6">
-          {/* Action workspace */}
-          <div className="glass-panel p-6 rounded-xl border border-slate-800/40 shadow-xl space-y-4">
-            <h3 className="text-sm font-bold text-slate-100 uppercase tracking-wider border-b border-slate-850 pb-2.5">
-              Task Workspace
+          
+          {/* Action Workstation Box */}
+          <div className="bg-white dark:bg-[#111827] p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
+            <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider border-b border-slate-100 dark:border-slate-800 pb-3 flex items-center gap-2">
+              <Play className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+              Workstation Actions
             </h3>
 
             {complaint.status === 'ASSIGNED' && (
               <button
                 onClick={triggerAccept}
-                className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-bold uppercase tracking-wider smooth-transition shadow-lg"
+                className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold uppercase tracking-wider smooth-transition shadow-md cursor-pointer flex items-center justify-center gap-2"
               >
-                Accept Assignment
+                <Play className="h-4 w-4" />
+                Accept & Start Progress
               </button>
             )}
 
+            {complaint.status === 'REOPENED' && (
+              <div className="space-y-3">
+                <div className="p-3 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 rounded-xl text-rose-700 dark:text-rose-400 text-xs">
+                  <span className="font-bold block uppercase tracking-wider mb-1">Reopen Guarantee Active</span>
+                  The citizen reported the issue is not yet resolved.
+                </div>
+                <button
+                  onClick={triggerStartReopened}
+                  className="w-full py-3 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold uppercase tracking-wider smooth-transition shadow-md cursor-pointer flex items-center justify-center gap-2"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  Restart Investigation
+                </button>
+              </div>
+            )}
+
             {complaint.status === 'IN_PROGRESS' && (
-              <div className="space-y-2">
+              <div className="space-y-3">
                 <button
                   onClick={() => setShowResolutionForm(true)}
-                  className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold uppercase tracking-wider smooth-transition shadow-lg flex items-center justify-center gap-2"
+                  className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold uppercase tracking-wider smooth-transition shadow-md flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <CheckCircle2 className="h-4 w-4" />
-                  Mark Resolved
+                  Complete Work & Resolve
                 </button>
-                <p className="text-[10px] text-center text-slate-500 leading-normal">
-                  Requires completing the resolution note and uploading work details.
+                <p className="text-[10px] text-center text-slate-500 dark:text-slate-400 leading-relaxed">
+                  Click to submit resolution notes and mark task as finished.
                 </p>
               </div>
             )}
 
             {complaint.status === 'RESOLVED' && (
-              <div className="p-3 bg-emerald-950/20 border border-emerald-900/40 rounded-lg text-center text-emerald-400 text-xs font-semibold">
-                This complaint is resolved. Waiting for Admin closure review.
+              <div className="p-4 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 rounded-2xl text-center space-y-1">
+                <CheckCircle2 className="h-6 w-6 text-emerald-600 dark:text-emerald-400 mx-auto mb-1" />
+                <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 block uppercase tracking-wider">
+                  Work Completed
+                </span>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Awaiting submitter review and final acceptance closure.
+                </p>
               </div>
             )}
 
             {complaint.status === 'CLOSED' && (
-              <div className="p-3 bg-slate-900 border border-slate-800 rounded-lg text-center text-slate-400 text-xs font-semibold">
-                This complaint is officially closed by the system administrator.
+              <div className="p-4 bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl text-center space-y-1">
+                <Check className="h-6 w-6 text-slate-600 dark:text-slate-400 mx-auto mb-1" />
+                <span className="text-xs font-bold text-slate-800 dark:text-slate-300 block uppercase tracking-wider">
+                  Ticket Closed
+                </span>
+                <p className="text-[11px] text-slate-500">
+                  Resolution accepted and archived.
+                </p>
               </div>
             )}
           </div>
 
-          {/* Ticket Information */}
-          <div className="glass-panel p-6 rounded-xl border border-slate-800/40 shadow-xl space-y-3.5 text-xs">
-            <h3 className="text-sm font-bold text-slate-100 uppercase tracking-wider border-b border-slate-850 pb-2.5 mb-1">
-              Ticket Details
+          {/* Submitter & Location Details */}
+          <div className="bg-white dark:bg-[#111827] p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3.5 text-xs">
+            <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider border-b border-slate-100 dark:border-slate-800 pb-3">
+              Submitter & Ticket Details
             </h3>
-            <div className="flex items-center justify-between text-slate-400">
-              <span className="flex items-center gap-1.5"><FolderOpen className="h-3.5 w-3.5 text-slate-500" />Category:</span>
-              <span className="font-semibold text-slate-200">{complaint.category}</span>
+
+            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+              <span className="flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />Location:</span>
+              <span className="font-semibold text-slate-800 dark:text-slate-200">{complaint.location || 'Not specified'}</span>
             </div>
-            <div className="flex items-center justify-between text-slate-400">
-              <span className="flex items-center gap-1.5"><User className="h-3.5 w-3.5 text-slate-500" />Created By:</span>
-              <span className="font-semibold text-slate-200">{complaint.createdBy.name}</span>
+
+            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+              <span className="flex items-center gap-1.5"><FolderOpen className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />Category:</span>
+              <span className="font-semibold text-slate-800 dark:text-slate-200">{complaint.category}</span>
             </div>
-            <div className="flex items-center justify-between text-slate-400">
-              <span className="flex items-center gap-1.5"><Calendar className="h-3.5 w-3.5 text-slate-500" />Filed Date:</span>
-              <span className="font-semibold text-slate-200">{new Date(complaint.createdAt).toLocaleDateString()}</span>
+
+            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+              <span className="flex items-center gap-1.5"><User className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />Submitter:</span>
+              <span className="font-semibold text-slate-800 dark:text-slate-200">{complaint.createdBy?.name || 'Citizen'}</span>
             </div>
-            <div className="flex items-center justify-between text-slate-400">
-              <span className="flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 text-slate-500" />Last Update:</span>
-              <span className="font-semibold text-slate-200">
+
+            {complaint.createdBy?.email && (
+              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                <span className="flex items-center gap-1.5"><Mail className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />Email:</span>
+                <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[150px]">{complaint.createdBy.email}</span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+              <span className="flex items-center gap-1.5"><Calendar className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />Submitted:</span>
+              <span className="font-semibold text-slate-800 dark:text-slate-200">{new Date(complaint.createdAt).toLocaleDateString()}</span>
+            </div>
+
+            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+              <span className="flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />Last Update:</span>
+              <span className="font-semibold text-slate-800 dark:text-slate-200">
                 {new Date(complaint.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
               </span>
             </div>
           </div>
 
-          {/* Activity audit log */}
-          <div className="glass-panel p-6 rounded-xl border border-slate-800/40 shadow-xl space-y-4">
-            <div className="flex items-center gap-2 border-b border-slate-850 pb-2.5">
-              <History className="h-4 w-4 text-slate-400" />
-              <h3 className="text-sm font-bold text-slate-100 uppercase tracking-wider">
-                Audit Trail
+          {/* Audit History Log */}
+          <div className="bg-white dark:bg-[#111827] p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
+            <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+              <History className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+              <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                Audit Timeline Trail
               </h3>
             </div>
-            <div className="space-y-4 relative before:absolute before:left-3 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-850">
-              {complaint.activityLog.map((log) => (
-                <div key={log.id} className="flex gap-3 items-start relative pl-1.5">
-                  <div className="h-3.5 w-3.5 rounded-full bg-slate-900 border border-slate-700 flex items-center justify-center mt-1 z-10 shadow-sm">
-                    <div className="h-1.5 w-1.5 rounded-full bg-indigo-500" />
+            <div className="space-y-4 relative before:absolute before:left-3 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200 dark:before:bg-slate-800 text-xs">
+              {activityLog.map((log, idx) => (
+                <div key={log.id || idx} className="flex gap-3 items-start relative pl-1.5">
+                  <div className="h-3.5 w-3.5 rounded-full bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 flex items-center justify-center mt-1 z-10 shadow-xs">
+                    <div className="h-1.5 w-1.5 rounded-full bg-indigo-600 dark:bg-indigo-400" />
                   </div>
                   <div className="space-y-0.5">
-                    <p className="text-xs text-slate-200 font-semibold leading-snug">{log.details}</p>
-                    <p className="text-[10px] text-slate-500 font-medium">
-                      By {log.performedBy.name} • {new Date(log.createdAt).toLocaleDateString()}
+                    <p className="text-xs text-slate-800 dark:text-slate-200 font-semibold leading-snug">{log.action || log.details}</p>
+                    <p className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">
+                      By {log.actor || log.performedBy?.name || 'System'} • {new Date(log.date || log.createdAt).toLocaleDateString()}
                     </p>
                   </div>
                 </div>
               ))}
             </div>
           </div>
+
         </div>
       </div>
 
@@ -520,7 +647,7 @@ export const StaffComplaintDetails = () => {
         onConfirm={executeConfirmAction}
         title={confirmAction.title}
         message={confirmAction.message}
-        confirmText="Accept"
+        confirmText="Confirm & Start"
         type="info"
       />
     </div>

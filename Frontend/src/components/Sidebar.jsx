@@ -10,10 +10,10 @@ import {
   LogOut,
   ChevronLeft,
   ChevronRight,
-  LifeBuoy,
   Flame,
   Plus,
 } from 'lucide-react';
+import ThemeToggle from './ThemeToggle';
 
 export const Sidebar = () => {
   const { role, user, logout } = useAuth();
@@ -49,46 +49,47 @@ export const Sidebar = () => {
 
   return (
     <aside
-      className={`glass-panel border-r border-slate-800/60 min-h-screen flex flex-col justify-between smooth-transition shrink-0 z-40 bg-slate-950/80 sticky top-0 ${
+      className={`border-r border-slate-200 dark:border-slate-800/80 min-h-screen flex flex-col justify-between smooth-transition shrink-0 z-40 bg-white/95 dark:bg-[#0b0f19]/95 backdrop-blur-md sticky top-0 ${
         collapsed ? 'w-20' : 'w-64'
       }`}
     >
       {/* Top Section / Branding */}
       <div>
-        <div className="h-16 flex items-center justify-between px-4 border-b border-slate-850">
+        <div className="h-16 flex items-center justify-between px-4 border-b border-slate-200 dark:border-slate-800/80">
           <div className="flex items-center gap-2.5 overflow-hidden">
-            <div className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
-              <Flame className="h-5 w-5 animate-pulse-slow" />
+            <div className="p-1.5 rounded-xl bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border border-indigo-500/20">
+              <Flame className="h-5 w-5" />
             </div>
             {!collapsed && (
-              <span className="font-heading font-bold text-base tracking-wide text-slate-100 uppercase">
-                Resolve<span className="text-indigo-500 font-extrabold">Hub</span>
+              <span className="font-heading font-extrabold text-base tracking-tight text-slate-900 dark:text-slate-100 uppercase">
+                Resolve<span className="text-indigo-600 dark:text-indigo-400">Hub</span>
               </span>
             )}
           </div>
           
           <button
             onClick={() => setCollapsed(!collapsed)}
-            className="p-1.5 rounded-md hover:bg-white/5 border border-transparent hover:border-slate-800 text-slate-400 hover:text-slate-200 smooth-transition"
+            className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 smooth-transition cursor-pointer"
+            aria-label="Toggle Sidebar Collapse"
           >
             {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
           </button>
         </div>
 
         {/* User Card */}
-        <div className={`p-4 border-b border-slate-850/60 bg-white/[0.01] overflow-hidden ${collapsed ? 'text-center' : ''}`}>
+        <div className={`p-4 border-b border-slate-200 dark:border-slate-800/60 bg-slate-50/50 dark:bg-white/[0.01] overflow-hidden ${collapsed ? 'text-center' : ''}`}>
           {collapsed ? (
-            <div className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 font-bold text-sm">
+            <div className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-indigo-500/10 dark:bg-indigo-500/20 border border-indigo-500/20 text-indigo-700 dark:text-indigo-300 font-bold text-sm">
               {user?.name?.charAt(0).toUpperCase() || 'U'}
             </div>
           ) : (
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 font-bold text-md">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-500/10 dark:bg-indigo-500/20 border border-indigo-500/20 text-indigo-700 dark:text-indigo-300 font-bold text-base">
                 {user?.name?.charAt(0).toUpperCase() || 'U'}
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-slate-200 truncate leading-snug">{user?.name}</p>
-                <p className="text-[10px] uppercase font-bold tracking-wider text-indigo-400 mt-0.5">
+                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 truncate leading-snug">{user?.name}</p>
+                <p className="text-[10px] uppercase font-bold tracking-wider text-indigo-600 dark:text-indigo-400 mt-0.5">
                   {role === 'ADMIN' ? 'Administrator' : role === 'STAFF' ? 'Field Staff' : 'Regular User'}
                 </p>
               </div>
@@ -105,19 +106,19 @@ export const Sidebar = () => {
                 key={idx}
                 to={link.to}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium tracking-wide transition-all duration-200 group relative ${
+                  `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold tracking-wide transition-all duration-150 group relative ${
                     isActive
-                      ? 'bg-indigo-600/15 text-indigo-400 border-l-[3px] border-indigo-500 pl-[9px]'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent'
+                      ? 'bg-indigo-50 dark:bg-indigo-600/15 text-indigo-700 dark:text-indigo-300 border-l-[3px] border-indigo-600 dark:border-indigo-500 font-bold shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100/80 dark:hover:bg-white/5 border-l-[3px] border-transparent'
                   }`
                 }
               >
-                <Icon className="h-5 w-5 shrink-0" />
+                <Icon className="h-4.5 w-4.5 shrink-0" />
                 {!collapsed && <span>{link.label}</span>}
                 
                 {/* Collapsed Tooltip */}
                 {collapsed && (
-                  <div className="absolute left-full ml-4 px-2 py-1 bg-slate-900 border border-slate-800 text-slate-200 text-xs font-semibold rounded shadow-xl opacity-0 translate-x-[-10px] pointer-events-none group-hover:opacity-100 group-hover:translate-x-0 smooth-transition z-50">
+                  <div className="absolute left-full ml-4 px-2.5 py-1 bg-slate-900 border border-slate-800 text-white text-xs font-semibold rounded-lg shadow-xl opacity-0 translate-x-[-10px] pointer-events-none group-hover:opacity-100 group-hover:translate-x-0 smooth-transition z-50 whitespace-nowrap">
                     {link.label}
                   </div>
                 )}
@@ -128,12 +129,17 @@ export const Sidebar = () => {
       </div>
 
       {/* Footer Section */}
-      <div className="p-3 border-t border-slate-850">
+      <div className="p-3 border-t border-slate-200 dark:border-slate-800/80 space-y-2">
+        {collapsed && (
+          <div className="flex justify-center pb-2">
+            <ThemeToggle />
+          </div>
+        )}
         <button
           onClick={handleLogout}
-          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium tracking-wide text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 smooth-transition"
+          className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 smooth-transition cursor-pointer"
         >
-          <LogOut className="h-5 w-5 shrink-0" />
+          <LogOut className="h-4.5 w-4.5 shrink-0" />
           {!collapsed && <span>Sign Out</span>}
         </button>
       </div>
